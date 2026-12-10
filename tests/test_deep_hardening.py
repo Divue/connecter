@@ -45,6 +45,7 @@ def _hardening_env(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("AGENTPHONE_WEBHOOK_SECRET", _HMAC_SECRET)
     monkeypatch.setenv("BOTPRESS_WEBHOOK_SECRET", _HMAC_SECRET)
     monkeypatch.setenv("CARTESIA_WEBHOOK_SECRET", _HMAC_SECRET)
+    monkeypatch.setenv("PIPECAT_WEBHOOK_SECRET", _SVIX_SECRET)
 
 
 # 1. Non-dict JSON roots -> 400 Bad Request across all 13 connectors
@@ -81,6 +82,7 @@ def test_whitespace_secret_fails_closed_401(
         "AGENTPHONE_WEBHOOK_SECRET",
         "BOTPRESS_WEBHOOK_SECRET",
         "CARTESIA_WEBHOOK_SECRET",
+        "PIPECAT_WEBHOOK_SECRET",
     ):
         monkeypatch.setenv(env_key, "   ")
 
@@ -205,6 +207,7 @@ def test_concurrent_burst_20_webhooks():
         ("agentphone", "AGENTPHONE_API_KEY"),
         ("botpress", "BOTPRESS_API_KEY"),
         ("cartesia", "CARTESIA_API_KEY"),
+        ("pipecat", "PIPECAT_API_KEY"),
     ],
 )
 async def test_client_missing_api_key_raises_value_error(
@@ -302,3 +305,130 @@ def test_bland_error_message_failed_and_citations_not_dropped():
     assert rows[0]["status"] == "failed"
     assert rows[0]["summary"] == "Citations attached"
     assert rows[0]["raw_metadata"]["error_message"] == "SIP 503"
+
+
+# 10. NaN / Inf timestamp bypass regression tests (401)
+@pytest.mark.parametrize("bad_ts", ["nan", "NaN", "inf", "-inf", "1e500"])
+@pytest.mark.parametrize(
+    "platform,path",
+    [
+        ("telnyx", "/webhooks/telnyx"),
+        ("ultravox", "/webhooks/ultravox"),
+        ("voiceflow", "/webhooks/voiceflow"),
+        ("cartesia", "/webhooks/cartesia"),
+        ("pipecat", "/webhooks/pipecat"),
+    ],
+)
+def test_nan_inf_timestamp_rejected_401(
+    platform: str, path: str, bad_ts: str, monkeypatch: pytest.MonkeyPatch
+):
+    raw_body = b'{"call_id": "nan_ts_1"}'
+    if platform == "telnyx":
+        sig = base64.b64encode(_TELNYX_PRIV.sign(f"{bad_ts}|".encode() + raw_body)).decode()
+        headers = {"telnyx-signature-ed25519": sig, "telnyx-timestamp": bad_ts}
+    elif platform == "ultravox":
+        sig = hmac.new(_HMAC_SECRET.encode(), raw_body + bad_ts.encode(), hashlib.sha256).hexdigest()
+        headers = {"X-Ultravox-Webhook-Signature": sig, "X-Ultravox-Webhook-Timestamp": bad_ts}
+    elif platform == "voiceflow":
+        raw_sec = b"vf_nan_secret_32bytes_padding_!!"
+        monkeypatch.setenv("VOICEFLOW_WEBHOOK_SECRET", "whsec_" + base64.b64encode(raw_sec).decode())
+        sig = base64.b64encode(hmac.new(raw_sec, f"m1.{bad_ts}.".encode() + raw_body, hashlib.sha256).digest()).decode()
+        headers = {"svix-id": "m1", "svix-timestamp": bad_ts, "svix-signature": f"v1,{sig}"}
+    elif platform == "cartesia":
+        raw_sec = b"ct_nan_secret_32bytes_padding_!!"
+        monkeypatch.setenv("CARTESIA_WEBHOOK_SECRET", "whsec_" + base64.b64encode(raw_sec).decode())
+        sig = base64.b64encode(hmac.new(raw_sec, f"w1.{bad_ts}.".encode() + raw_body, hashlib.sha256).digest()).decode()
+        headers = {"webhook-id": "w1", "webhook-timestamp": bad_ts, "webhook-signature": f"v1,{sig}"}
+    else:
+        raw_sec = b"pc_nan_secret_32bytes_padding_!!"
+        monkeypatch.setenv("PIPECAT_WEBHOOK_SECRET", "whsec_" + base64.b64encode(raw_sec).decode())
+        sig = base64.b64encode(hmac.new(raw_sec, f"p1.{bad_ts}.".encode() + raw_body, hashlib.sha256).digest()).decode()
+        headers = {"svix-id": "p1", "svix-timestamp": bad_ts, "svix-signature": f"v1,{sig}"}
+
+    with TestClient(app) as client:
+        assert client.post(path, content=raw_body, headers=headers).status_code == 401
+
+
+# 11. All 14 normalizers handle duration="nan"/"inf"/"-inf" safely
+@pytest.mark.parametrize("bad_dur", ["nan", "inf", "-inf", "1e500"])
+@pytest.mark.parametrize(
+    "slug,fn_name",
+    [
+        ("retell", "normalize_retell_call"),
+        ("bland", "normalize_bland_call"),
+        ("synthflow", "normalize_synthflow_call"),
+        ("sarvam", "normalize_sarvam_call"),
+        ("telnyx", "normalize_telnyx_call"),
+        ("trellus", "normalize_trellus_call"),
+        ("ultravox", "normalize_ultravox_call"),
+        ("voiceflow", "normalize_voiceflow_call"),
+        ("smallest_atoms", "normalize_smallest_atoms_call"),
+        ("bolna", "normalize_bolna_call"),
+        ("agentphone", "normalize_agentphone_call"),
+        ("botpress", "normalize_botpress_call"),
+        ("cartesia", "normalize_cartesia_call"),
+        ("pipecat", "normalize_pipecat_call"),
+    ],
+)
+def test_normalizer_nan_inf_duration_safe(slug: str, fn_name: str, bad_dur: str):
+    mod = importlib.import_module(f"connectors.{slug}.normalizer")
+    fn = getattr(mod, fn_name)
+    res = fn({
+        "call_id": "n1", "callId": "n1", "id": "n1", "sessionId": "n1", "sessionID": "n1",
+        "conversationId": "n1", "call_control_id": "n1",
+        "duration": bad_dur, "duration_secs": bad_dur, "duration_seconds": bad_dur,
+        "duration_ms": bad_dur, "call_length": bad_dur, "conversation_duration": bad_dur,
+        "billedDuration": bad_dur,
+    })
+    assert res.duration_seconds is None
+    assert res.duration_ms is None
+
+
+# 12. All 14 client.py modules skip records with missing IDs (0 DB rows)
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "slug,api_env,extra_env",
+    [
+        ("retell", "RETELL_API_KEY", {}),
+        ("bland", "BLAND_API_KEY", {}),
+        ("synthflow", "SYNTHFLOW_API_KEY", {}),
+        ("sarvam", "SARVAM_API_KEY", {}),
+        ("telnyx", "TELNYX_API_KEY", {}),
+        ("trellus", "TRELLUS_API_KEY", {}),
+        ("ultravox", "ULTRAVOX_API_KEY", {}),
+        ("voiceflow", "VOICEFLOW_API_KEY", {"VOICEFLOW_PROJECT_ID": "p1"}),
+        ("smallest_atoms", "SMALLEST_ATOMS_API_KEY", {}),
+        ("bolna", "BOLNA_API_KEY", {}),
+        ("agentphone", "AGENTPHONE_API_KEY", {}),
+        ("botpress", "BOTPRESS_API_KEY", {}),
+        ("cartesia", "CARTESIA_API_KEY", {}),
+        ("pipecat", "PIPECAT_API_KEY", {"PIPECAT_AGENT_NAME": "ag1"}),
+    ],
+)
+async def test_client_skips_empty_external_id_records(
+    slug: str, api_env: str, extra_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setenv(api_env, "valid_test_key")
+    for k, v in extra_env.items():
+        monkeypatch.setenv(k, v)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=[{}])
+
+    transport = httpx.MockTransport(handler)
+    orig = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda *a, **kw: orig(*a, transport=transport, **kw))
+
+    mod = importlib.import_module(f"connectors.{slug}")
+    synced = await mod.sync_calls()
+    assert synced == []
+    assert get_all_calls() == []
+
+
+# 13. Direct upsert_call with whitespace external_id writes 0 rows
+def test_direct_upsert_whitespace_external_id_noop():
+    from core.database import upsert_call
+    from core.models import StandardCall
+
+    upsert_call(StandardCall(external_id="   ", platform="pipecat"))
+    assert get_all_calls() == []

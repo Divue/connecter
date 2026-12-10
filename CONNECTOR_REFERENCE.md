@@ -1,6 +1,6 @@
 # Voice AI Connectors — Integration Reference
 
-Comprehensive developer reference for all **13 Voice AI connectors** in this repository (`retell`, `bland`, `synthflow`, `sarvam`, `telnyx`, `trellus`, `ultravox`, `voiceflow`, `smallest_atoms`, `bolna`, `agentphone`, `botpress`, `cartesia`).
+Comprehensive developer reference for all **14 Voice AI connectors** in this repository (`retell`, `bland`, `synthflow`, `sarvam`, `telnyx`, `trellus`, `ultravox`, `voiceflow`, `smallest_atoms`, `bolna`, `agentphone`, `botpress`, `cartesia`, `pipecat`).
 
 ---
 
@@ -60,7 +60,7 @@ asyncio.run(backfill())
 
 ---
 
-## 2. Master Cheat Sheet Table (All 13 Connectors)
+## 2. Master Cheat Sheet Table (All 14 Connectors)
 
 | Platform | Webhook Route | Env Variables | Accepted Auth / Signature Headers | REST Pull Endpoint |
 | :--- | :--- | :--- | :--- | :--- |
@@ -77,6 +77,7 @@ asyncio.run(backfill())
 | `agentphone` | `POST /webhooks/agentphone` | `AGENTPHONE_API_KEY`, `AGENTPHONE_WEBHOOK_SECRET`, `AGENTPHONE_BASE_URL` | `X-AgentPhone-Signature`, `X-Webhook-Signature` (HMAC) / `X-Webhook-Secret` / `Authorization: Bearer` | `GET {AGENTPHONE_BASE_URL}/calls` |
 | `botpress` | `POST /webhooks/botpress` | `BOTPRESS_API_KEY`, `BOTPRESS_BOT_ID`, `BOTPRESS_WEBHOOK_SECRET`, `BOTPRESS_BASE_URL` | `X-Botpress-Signature`, `X-Webhook-Signature` (HMAC) / `X-Webhook-Secret` / `Authorization: Bearer` | `GET {BOTPRESS_BASE_URL}/v1/chat/conversations` (+ `/v1/chat/messages`) |
 | `cartesia` | `POST /webhooks/cartesia` | `CARTESIA_API_KEY`, `CARTESIA_WEBHOOK_SECRET`, `CARTESIA_BASE_URL` | `x-webhook-secret` / `webhook-id`+`webhook-timestamp`+`webhook-signature` (Standard Webhooks) / `X-Cartesia-Signature`, `X-Webhook-Signature` / `X-API-Key` / `Authorization: Bearer` | `GET {CARTESIA_BASE_URL}/agents/calls` |
+| `pipecat` | `POST /webhooks/pipecat` | `PIPECAT_API_KEY`, `PIPECAT_WEBHOOK_SECRET`, `PIPECAT_AGENT_NAME`, `PIPECAT_BASE_URL` | `svix-id`+`svix-timestamp`+`svix-signature` / `webhook-id`+`webhook-timestamp`+`webhook-signature` (Svix `whsec_`) / `X-Pipecat-Signature`, `X-Webhook-Signature`, `X-Webhook-Secret`, `Authorization: Bearer` | `GET {PIPECAT_BASE_URL}/agents/{PIPECAT_AGENT_NAME}/sessions` |
 
 ---
 
@@ -224,6 +225,15 @@ Defined in `core/models.py`:
 - **Mapping:** `external_id` ← `call_id` / `id` / `session_id`; `agent_id` ← `agent_id`; `summary` ← `summary` / `call_summary` / `analysis.summary`; `recording_url` ← `recording_url` / `audio_url`; `duration_seconds` ← `duration_seconds` / `duration` / `end_time - start_time`. Dedup key prioritizes `webhook-id` and `webhook_request_id`.
 - **raw_metadata:** `event`, `voice_id`, `model_id`, `language`, `from_number`, `to_number`, `direction`, `end_reason`, `metrics`, `latency`, `metadata`.
 - **Fixture:** [`fixtures/cartesia.json`](./fixtures/cartesia.json)
+
+### 14. Pipecat (`pipecat`)
+- **Webhook:** `POST /webhooks/pipecat`
+- **Env Vars:** `PIPECAT_API_KEY` (REST), `PIPECAT_WEBHOOK_SECRET` (Svix `whsec_...` or HMAC secret), `PIPECAT_AGENT_NAME` (required for REST), `PIPECAT_BASE_URL` (optional, default `https://api.pipecat.daily.co/v1`)
+- **Auth:** Primary Svix (`svix-id`, `svix-timestamp`, `svix-signature`) or Standard Webhooks (`webhook-id`, `webhook-timestamp`, `webhook-signature`) with 300s past/future window; fallback `X-Pipecat-Signature` / `X-Webhook-Signature` (HMAC-SHA256 hex), `X-Webhook-Secret`, or `Authorization: Bearer <secret>`.
+- **REST Pull:** `from connectors.pipecat import sync_calls` → `await sync_calls(api_key=None, agent_name=None, base_url=None, include_details=False, limit=50, max_pages=10)`. Cursor/page pagination with `seen_cursors` cycle guard and optional `/agents/{agent_name}/sessions/{sessionId}` hydration.
+- **Mapping:** Unwraps `data` / `session` / `call`; `external_id` ← `sessionId` / `session_id` / `call_id` / `callId` / `conversation_id` (non-session org/build events return `204` without DB writes); `agent_id` ← `serviceId` / `service_id` / `agent_name` / `agentName` / `agent_id` / `bot_id`; `duration_seconds` ← `duration_seconds` / `duration` / `duration_ms` / `endedAt - createdAt`; `status` ← `completionStatus` (`HTTP_COMPLETED` → `"completed"`, `HTTP_ERROR` → `"failed"`) / `status` / `event_type`.
+- **raw_metadata:** `event_type`, `org`, `organizationId`, `deploymentId`, `serviceId`, `completionStatus`, `botStartSeconds`, `coldStart`, `resourceMetrics`, `meetingIds`, `transport`, `room_name`, `from_number`, `to_number`, `sip_headers`, `metrics`, `latency`, `metadata`, `webhook_test`.
+- **Fixture:** [`fixtures/pipecat.json`](./fixtures/pipecat.json)
 
 ---
 

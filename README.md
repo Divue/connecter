@@ -1,10 +1,10 @@
 # Voice AI Platform Connectors
 
-Modular FastAPI service providing real-time webhook ingestion and async REST API synchronization across **13 Voice AI platforms**. Every connector authenticates incoming requests against exact raw body bytes, acknowledges immediately with `204 No Content`, normalizes vendor-specific payloads into a unified `StandardCall` schema, and persists records to SQLite with idempotent deduplication and non-destructive `COALESCE` upserts.
+Modular FastAPI service providing real-time webhook ingestion and async REST API synchronization across **14 Voice AI platforms**. Every connector authenticates incoming requests against exact raw body bytes, acknowledges immediately with `204 No Content`, normalizes vendor-specific payloads into a unified `StandardCall` schema, and persists records to SQLite with idempotent deduplication and non-destructive `COALESCE` upserts.
 
 For full route, auth, schema, and mapping details, see [CONNECTOR_REFERENCE.md](./CONNECTOR_REFERENCE.md).
 
-## Supported Platforms (13)
+## Supported Platforms (14)
 
 | Platform | Webhook Route | Webhook Verification | Async REST Pull (`client.py`) |
 | :--- | :--- | :--- | :--- |
@@ -21,6 +21,7 @@ For full route, auth, schema, and mapping details, see [CONNECTOR_REFERENCE.md](
 | **AgentPhone** | `POST /webhooks/agentphone` | HMAC-SHA256 (`X-AgentPhone-Signature`) / Bearer | `GET /v1/calls` |
 | **Botpress** | `POST /webhooks/botpress` | HMAC-SHA256 (`X-Botpress-Signature`) / Bearer | `GET /v1/chat/conversations` + `/messages` |
 | **Cartesia** | `POST /webhooks/cartesia` | HMAC-SHA256 (`X-Cartesia-Signature`) / API Key | `GET /agents/calls` |
+| **Pipecat** | `POST /webhooks/pipecat` | Svix / Standard Webhooks (`whsec_`) / HMAC / Bearer | `GET /agents/{agentName}/sessions` |
 
 Unified inspection endpoint: `GET /calls`
 

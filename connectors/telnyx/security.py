@@ -1,6 +1,7 @@
 import base64
 import hashlib
 import hmac
+import math
 import os
 import time
 from typing import Optional
@@ -24,7 +25,7 @@ def _verify_ed25519(
     except ValueError:
         return False
 
-    if abs(time.time() - ts_val) > tolerance_seconds:
+    if not math.isfinite(ts_val) or abs(time.time() - ts_val) > tolerance_seconds:
         return False
 
     try:

@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import math
 from typing import Any, Optional
 
 from core.models import StandardCall
@@ -51,8 +52,10 @@ def normalize_retell_call(raw_call: dict[str, Any]) -> StandardCall:
     duration_ms_int: Optional[int] = None
     if duration_ms is not None and not isinstance(duration_ms, bool):
         try:
-            duration_ms_int = int(float(duration_ms))
-        except (TypeError, ValueError):
+            f_ms = float(duration_ms)
+            if math.isfinite(f_ms):
+                duration_ms_int = int(f_ms)
+        except (TypeError, ValueError, OverflowError):
             duration_ms_int = None
 
     duration_seconds = (

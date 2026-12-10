@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 import hashlib
 import hmac
+import math
 import os
 import time
 from typing import Optional
@@ -12,6 +13,8 @@ def _parse_timestamp_epoch(timestamp: str) -> Optional[float]:
         return None
     try:
         val = float(stripped)
+        if not math.isfinite(val):
+            return None
         if val > 1e12:
             val /= 1000.0
         return val

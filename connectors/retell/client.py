@@ -52,6 +52,8 @@ async def sync_calls(
             raw_calls = data if isinstance(data, list) else data.get("calls", [])
             for raw_call in raw_calls:
                 normalized = normalize_retell_call(raw_call)
+                if not normalized.external_id or not normalized.external_id.strip():
+                    continue
                 upsert_call(normalized)
                 all_calls.append(normalized)
 

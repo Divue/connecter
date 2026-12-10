@@ -68,6 +68,8 @@ async def sync_calls(
                     )
 
                 normalized = normalize_ultravox_call(call_dict)
+                if not normalized.external_id or not normalized.external_id.strip():
+                    continue
                 upsert_call(normalized)
                 all_calls.append(normalized)
 

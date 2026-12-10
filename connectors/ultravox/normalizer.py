@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import math
 import re
 from typing import Any, Optional
 
@@ -41,7 +42,8 @@ def _parse_duration_value(val: Any) -> Optional[float]:
     if val is None or isinstance(val, bool):
         return None
     if isinstance(val, (int, float)):
-        return float(val)
+        f_val = float(val)
+        return f_val if math.isfinite(f_val) else None
     if isinstance(val, str):
         s = val.strip().lower()
         if not s:
@@ -51,10 +53,12 @@ def _parse_duration_value(val: Any) -> Optional[float]:
         if match and (match.group(1) or match.group(2)):
             mins = float(match.group(1) or 0.0)
             secs = float(match.group(2) or 0.0)
-            return mins * 60.0 + secs
+            res = mins * 60.0 + secs
+            return res if math.isfinite(res) else None
         try:
-            return float(s)
-        except ValueError:
+            f_val = float(s)
+            return f_val if math.isfinite(f_val) else None
+        except (ValueError, OverflowError):
             return None
     return None
 

@@ -102,6 +102,8 @@ def record_webhook_event(
     platform: str = "retell",
 ) -> bool:
     """Record a webhook event; return False if already processed (duplicate)."""
+    if not external_id or not external_id.strip():
+        return False
     try:
         with _get_connection() as conn:
             conn.execute(
@@ -116,6 +118,8 @@ def record_webhook_event(
 
 def upsert_call(call: StandardCall) -> None:
     """Insert or update a call, preserving existing non-null fields."""
+    if not call.external_id or not call.external_id.strip():
+        return
     with _get_connection() as conn:
         merged_metadata: dict[str, Any] = {}
         existing_row = conn.execute(

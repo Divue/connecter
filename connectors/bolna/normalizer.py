@@ -1,3 +1,4 @@
+import math
 from typing import Any, Optional
 
 from core.models import StandardCall
@@ -73,9 +74,11 @@ def _extract_durations(raw_call: dict[str, Any]) -> tuple[Optional[float], Optio
     for val in (raw_call.get("conversation_duration"), tel_dur, raw_call.get("duration")):
         if val is not None and not isinstance(val, bool):
             try:
-                seconds = round(float(val), 2)
-                return seconds, int(round(float(val) * 1000))
-            except (TypeError, ValueError):
+                f_val = float(val)
+                if math.isfinite(f_val):
+                    seconds = round(f_val, 2)
+                    return seconds, int(round(f_val * 1000))
+            except (TypeError, ValueError, OverflowError):
                 continue
     return None, None
 

@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import math
 from typing import Any, Optional
 
 from core.models import StandardCall
@@ -70,10 +71,13 @@ def _extract_durations(raw_call: dict[str, Any]) -> tuple[Optional[float], Optio
     if duration is None or isinstance(duration, bool):
         return None, None
     try:
-        seconds = round(float(duration), 2)
-        ms = int(round(float(duration) * 1000))
+        val = float(duration)
+        if not math.isfinite(val):
+            return None, None
+        seconds = round(val, 2)
+        ms = int(round(val * 1000))
         return seconds, ms
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None, None
 
 

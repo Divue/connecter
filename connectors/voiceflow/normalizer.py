@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import math
 from typing import Any, Optional
 
 from core.models import StandardCall
@@ -131,9 +132,11 @@ def _extract_durations(
     dur = data_obj.get("duration")
     if dur is not None and not isinstance(dur, bool):
         try:
-            seconds = round(float(dur), 2)
-            return seconds, int(round(float(dur) * 1000))
-        except (TypeError, ValueError):
+            val = float(dur)
+            if math.isfinite(val):
+                seconds = round(val, 2)
+                return seconds, int(round(val * 1000))
+        except (TypeError, ValueError, OverflowError):
             pass
 
     start_dt = _parse_datetime(start_raw)

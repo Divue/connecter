@@ -43,6 +43,7 @@ PLATFORM_ROUTES: list[tuple[str, str]] = [
     ("agentphone", "/webhooks/agentphone"),
     ("botpress", "/webhooks/botpress"),
     ("cartesia", "/webhooks/cartesia"),
+    ("pipecat", "/webhooks/pipecat"),
 ]
 
 
@@ -109,6 +110,18 @@ def sign_request(
         return {"X-Botpress-Signature": _hmac_hex(raw_body, env["BOTPRESS_WEBHOOK_SECRET"])}
     if platform == "cartesia":
         return {"X-Cartesia-Signature": _hmac_hex(raw_body, env["CARTESIA_WEBHOOK_SECRET"])}
+    if platform == "pipecat":
+        sec = env["PIPECAT_WEBHOOK_SECRET"]
+        key_bytes = base64.b64decode(sec[6:] if sec.startswith("whsec_") else sec)
+        svix_id = f"msg_pc_replay_{event_idx}_{time.time_ns()}"
+        sig_b64 = base64.b64encode(
+            hmac.new(key_bytes, f"{svix_id}.{ts}.".encode("utf-8") + raw_body, hashlib.sha256).digest()
+        ).decode("utf-8")
+        return {
+            "svix-id": svix_id,
+            "svix-timestamp": ts,
+            "svix-signature": f"v1,{sig_b64}",
+        }
     raise ValueError(f"Unsupported platform: {platform}")
 
 
@@ -178,8 +191,9 @@ def run_replay(
             return 1
         rows: list[dict[str, Any]] = calls_resp.json()
 
-    if len(rows) != 13:
-        failures.append(f"Expected exactly 13 rows in GET /calls, found {len(rows)}")
+    expected_count = len(PLATFORM_ROUTES)
+    if len(rows) != expected_count:
+        failures.append(f"Expected exactly {expected_count} rows in GET /calls, found {len(rows)}")
 
     by_platform = {r["platform"]: r for r in rows}
 
@@ -239,7 +253,7 @@ def run_replay(
             print(f"  - {f}")
         return 1
 
-    print("\nALL 13/13 CONNECTORS PASSED END-TO-END PRODUCTION REPLAY!")
+    print(f"\nALL {expected_count}/{expected_count} CONNECTORS PASSED END-TO-END PRODUCTION REPLAY!")
     return 0
 
 
@@ -271,6 +285,7 @@ def main() -> int:
         "AGENTPHONE_WEBHOOK_SECRET": "replay_hmac_secret",
         "BOTPRESS_WEBHOOK_SECRET": "replay_hmac_secret",
         "CARTESIA_WEBHOOK_SECRET": "replay_hmac_secret",
+        "PIPECAT_WEBHOOK_SECRET": svix_secret,
     })
 
     if args.base_url:

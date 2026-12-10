@@ -59,6 +59,8 @@ async def sync_calls(
                 item_dict = dict(raw_item)
                 item_dict.setdefault("projectID", pid)
                 normalized = normalize_voiceflow_call(item_dict)
+                if not normalized.external_id or not normalized.external_id.strip():
+                    continue
                 upsert_call(normalized)
                 all_calls.append(normalized)
 

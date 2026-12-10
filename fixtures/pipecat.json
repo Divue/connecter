@@ -1,0 +1,54 @@
+{
+  "events": [
+    {
+      "event_type": "build.succeeded",
+      "org": "acme-voice-org",
+      "created_at": "2026-12-10T15:58:00Z",
+      "data": {
+        "buildId": "bld_pipecat_901",
+        "deploymentId": "dep_pipecat_442",
+        "organizationId": "org_acme_1"
+      }
+    },
+    {
+      "event_type": "session.started",
+      "org": "acme-voice-org",
+      "created_at": "2026-12-10T16:00:00Z",
+      "data": {
+        "sessionId": "pc_sess_prod_8820",
+        "serviceId": "svc_pipecat_support_01",
+        "deploymentId": "dep_pipecat_442",
+        "organizationId": "org_acme_1",
+        "createdAt": "2026-12-10T16:00:00Z",
+        "coldStart": false,
+        "botStartSeconds": 1.12,
+        "transport": "daily",
+        "room_name": "daily-room-pc-8820",
+        "meetingIds": ["mtg_daily_8820"]
+      }
+    },
+    {
+      "event_type": "session.ended",
+      "org": "acme-voice-org",
+      "created_at": "2026-12-10T16:01:28Z",
+      "data": {
+        "sessionId": "pc_sess_prod_8820",
+        "serviceId": "svc_pipecat_support_01",
+        "completionStatus": "HTTP_COMPLETED",
+        "createdAt": "2026-12-10T16:00:00Z",
+        "endedAt": "2026-12-10T16:01:28Z",
+        "recording_url": "https://cdn.pipecat.daily.co/recordings/pc_sess_prod_8820.wav",
+        "summary": "User updated shipping address for order #PC-4091 to 742 Evergreen Terrace.",
+        "messages": [
+          {"role": "assistant", "content": "Hi, thanks for calling Pipecat Support. How can I help?"},
+          {"role": "user", "content": "I need to change the shipping address on order PC-4091."},
+          {"role": "assistant", "content": "Done! I've updated order PC-4091 to 742 Evergreen Terrace."}
+        ],
+        "resourceMetrics": {
+          "cpuMs": 1420,
+          "memMb": 256
+        }
+      }
+    }
+  ]
+}

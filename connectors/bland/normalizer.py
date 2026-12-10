@@ -1,3 +1,4 @@
+import math
 from typing import Any, Optional
 
 from core.models import StandardCall
@@ -40,15 +41,19 @@ def _extract_duration_seconds(raw_call: dict[str, Any]) -> Optional[float]:
     call_length = raw_call.get("call_length")
     if call_length is not None and not isinstance(call_length, bool):
         try:
-            return round(float(call_length) * 60.0, 2)
-        except (TypeError, ValueError):
+            val = float(call_length)
+            if math.isfinite(val):
+                return round(val * 60.0, 2)
+        except (TypeError, ValueError, OverflowError):
             pass
 
     corrected = raw_call.get("corrected_duration")
     if corrected is not None and not isinstance(corrected, bool):
         try:
-            return round(float(corrected), 2)
-        except (TypeError, ValueError):
+            val = float(corrected)
+            if math.isfinite(val):
+                return round(val, 2)
+        except (TypeError, ValueError, OverflowError):
             pass
 
     return None

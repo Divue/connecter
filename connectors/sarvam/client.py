@@ -66,6 +66,8 @@ async def sync_calls(
 
             for raw_call in raw_calls:
                 normalized = normalize_sarvam_call(raw_call)
+                if not normalized.external_id or not normalized.external_id.strip():
+                    continue
                 upsert_call(normalized)
                 all_calls.append(normalized)
 

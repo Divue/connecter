@@ -80,6 +80,17 @@ def _sign_headers(platform: str, raw_body: bytes, msg_idx: int = 1) -> dict[str,
         return {"X-Botpress-Signature": _hmac_hex(raw_body)}
     if platform == "cartesia":
         return {"X-Cartesia-Signature": _hmac_hex(raw_body)}
+    if platform == "pipecat":
+        svix_id = f"msg_pc_edge_{msg_idx}_{time.time_ns()}"
+        signed = f"{svix_id}.{ts}.".encode("utf-8") + raw_body
+        sig_b64 = base64.b64encode(
+            hmac.new(_SVIX_RAW, signed, hashlib.sha256).digest()
+        ).decode("utf-8")
+        return {
+            "svix-id": svix_id,
+            "svix-timestamp": ts,
+            "svix-signature": f"v1,{sig_b64}",
+        }
     raise ValueError(f"Unknown platform: {platform}")
 
 
@@ -97,6 +108,7 @@ CONNECTORS = [
     ("agentphone", "/webhooks/agentphone"),
     ("botpress", "/webhooks/botpress"),
     ("cartesia", "/webhooks/cartesia"),
+    ("pipecat", "/webhooks/pipecat"),
 ]
 
 
@@ -116,6 +128,7 @@ def configure_all_env(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("AGENTPHONE_WEBHOOK_SECRET", _HMAC_SECRET)
     monkeypatch.setenv("BOTPRESS_WEBHOOK_SECRET", _HMAC_SECRET)
     monkeypatch.setenv("CARTESIA_WEBHOOK_SECRET", _HMAC_SECRET)
+    monkeypatch.setenv("PIPECAT_WEBHOOK_SECRET", _SVIX_SECRET)
 
 
 @pytest.mark.parametrize("platform,path", CONNECTORS)
@@ -267,6 +280,11 @@ def _build_out_of_order_pair(platform: str, ext_id: str) -> tuple[dict[str, Any]
         return (
             {"event": "call.ended", "data": {"call_id": ext_id, "transcript": t_text, "summary": s_text, "recording_url": r_url}},
             {"event": "call.started", "data": {"call_id": ext_id}},
+        )
+    if platform == "pipecat":
+        return (
+            {"event_type": "session.ended", "data": {"sessionId": ext_id, "completionStatus": "HTTP_COMPLETED", "transcript": t_text, "summary": s_text, "recording_url": r_url}},
+            {"event_type": "session.started", "data": {"sessionId": ext_id}},
         )
     raise ValueError(platform)
 

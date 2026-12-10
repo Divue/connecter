@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import math
 from typing import Any, Optional
 
 from core.models import StandardCall
@@ -89,19 +90,23 @@ def _extract_durations(call_obj: dict[str, Any]) -> tuple[Optional[float], Optio
 
     if sec_val is not None and not isinstance(sec_val, bool):
         try:
-            seconds = round(float(sec_val), 2)
-            ms = int(round(float(sec_val) * 1000))
-            return seconds, ms
-        except (TypeError, ValueError):
+            val = float(sec_val)
+            if math.isfinite(val):
+                seconds = round(val, 2)
+                ms = int(round(val * 1000))
+                return seconds, ms
+        except (TypeError, ValueError, OverflowError):
             pass
 
     ms_val = call_obj.get("duration_ms")
     if ms_val is not None and not isinstance(ms_val, bool):
         try:
-            ms = int(round(float(ms_val)))
-            seconds = round(ms / 1000.0, 2)
-            return seconds, ms
-        except (TypeError, ValueError):
+            val = float(ms_val)
+            if math.isfinite(val):
+                ms = int(round(val))
+                seconds = round(ms / 1000.0, 2)
+                return seconds, ms
+        except (TypeError, ValueError, OverflowError):
             pass
 
     return None, None
