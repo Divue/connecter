@@ -1,0 +1,40 @@
+{
+  "events": [
+    {
+      "event": "call.started",
+      "data": {
+        "call_id": "sarvam_prod_4410",
+        "agent_id": "sarvam_bot_fintech_hi",
+        "started_at": "2026-12-10T09:30:00Z",
+        "language": "Hindi/Hinglish",
+        "language_code": "hi-IN",
+        "model": "bulbul-v2",
+        "caller_number": "+919820011223",
+        "callee_number": "+918045678900",
+        "direction": "inbound"
+      }
+    },
+    {
+      "event": "call.completed",
+      "data": {
+        "call_id": "sarvam_prod_4410",
+        "agent_id": "sarvam_bot_fintech_hi",
+        "ended_at": "2026-12-10T09:31:18Z",
+        "duration_seconds": 78.2,
+        "recording_url": "https://storage.sarvam.ai/calls/sarvam_prod_4410.wav",
+        "transcript": "Agent: नमस्ते! FinServe में आपका स्वागत है। मैं आपकी क्या मदद कर सकती हूँ?\nUser: Hi, मेरा KYC update pending दिखा रहा है app में, please check कर दीजिए।\nAgent: बिल्कुल, आपका registered mobile number confirm है। आपका PAN verification complete है, बस Aadhaar OTP step बाकी है।\nUser: Okay समझ गया, मैं अभी app से कर देता हूँ। धन्यवाद!",
+        "summary": "Customer called regarding pending KYC status in Hindi/Hinglish; agent confirmed PAN is verified and guided user to complete Aadhaar OTP in app.",
+        "disconnect_reason": "caller_hangup",
+        "latency_ms": 295,
+        "extracted_data": {
+          "intent": "kyc_status_check",
+          "pending_step": "aadhaar_otp"
+        },
+        "metrics": {
+          "turns": 4,
+          "barge_ins": 0
+        }
+      }
+    }
+  ]
+}

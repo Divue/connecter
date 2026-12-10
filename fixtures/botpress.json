@@ -1,0 +1,37 @@
+{
+  "events": [
+    {
+      "type": "conversation.started",
+      "data": {
+        "conversationId": "bp_conv_prod_7812",
+        "botId": "bp_bot_ecommerce_01",
+        "channel": "voice",
+        "integration": "twilio-voice",
+        "userId": "user_bp_441",
+        "createdAt": "2026-12-10T14:30:00Z"
+      }
+    },
+    {
+      "type": "conversation.ended",
+      "data": {
+        "conversationId": "bp_conv_prod_7812",
+        "botId": "bp_bot_ecommerce_01",
+        "createdAt": "2026-12-10T14:30:00Z",
+        "endedAt": "2026-12-10T14:31:02Z",
+        "messages": [
+          {"direction": "outgoing", "payload": {"text": "Hi! Welcome to NovaWear support. How can I help?"}},
+          {"direction": "incoming", "payload": {"text": "I want to return order #NW-3310 because the jacket is too small."}},
+          {"direction": "outgoing", "payload": {"text": "No problem! I've generated a prepaid return label for NW-3310 and sent it to your email."}}
+        ],
+        "tags": {
+          "summary": "Generated prepaid return label for order NW-3310 due to jacket sizing issue.",
+          "recording_url": "https://cdn.botpress.cloud/recordings/bp_conv_prod_7812.mp3"
+        },
+        "metadata": {
+          "order_id": "NW-3310",
+          "return_reason": "size_too_small"
+        }
+      }
+    }
+  ]
+}

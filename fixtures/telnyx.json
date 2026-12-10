@@ -1,0 +1,59 @@
+{
+  "events": [
+    {
+      "data": {
+        "id": "evt_telnyx_ans_5501",
+        "event_type": "call.answered",
+        "occurred_at": "2026-12-10T10:00:00Z",
+        "payload": {
+          "call_control_id": "v3:telnyx_prod_5501",
+          "call_session_id": "sess_telnyx_5501",
+          "call_leg_id": "leg_telnyx_5501",
+          "connection_id": "conn_telnyx_voice_ai",
+          "direction": "incoming",
+          "from": "+14085550111",
+          "to": "+18555550166",
+          "start_time": "2026-12-10T10:00:00Z"
+        }
+      }
+    },
+    {
+      "data": {
+        "id": "evt_telnyx_hup_5501",
+        "event_type": "call.hangup",
+        "occurred_at": "2026-12-10T10:01:24Z",
+        "payload": {
+          "call_control_id": "v3:telnyx_prod_5501",
+          "call_session_id": "sess_telnyx_5501",
+          "connection_id": "conn_telnyx_voice_ai",
+          "start_time": "2026-12-10T10:00:00Z",
+          "end_time": "2026-12-10T10:01:24Z",
+          "duration_secs": 84.0,
+          "hangup_cause": "normal_clearing",
+          "hangup_source": "caller",
+          "sip_hangup_cause": "200",
+          "transcript": "Agent: Thanks for calling CloudNet Support. Are you calling about an outage or billing?\nUser: Billing, my invoice #INV-7721 shows a duplicate charge.\nAgent: I see the duplicate $49.00 line item on INV-7721. I've issued a refund back to your Visa ending in 4242.\nUser: Appreciate the quick fix!",
+          "summary": "Issued $49.00 duplicate-charge refund on invoice INV-7721 to caller's Visa ending in 4242.",
+          "ai_insights": {
+            "issue_category": "billing_duplicate",
+            "refund_issued": true
+          }
+        }
+      }
+    },
+    {
+      "data": {
+        "id": "evt_telnyx_rec_5501",
+        "event_type": "call.recording.saved",
+        "occurred_at": "2026-12-10T10:01:29Z",
+        "payload": {
+          "call_control_id": "v3:telnyx_prod_5501",
+          "recording_urls": {
+            "mp3": "https://recordings.telnyx.com/v3/telnyx_prod_5501.mp3",
+            "wav": "https://recordings.telnyx.com/v3/telnyx_prod_5501.wav"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "events": [
+    {
+      "id": "bolna_exec_prod_5120",
+      "agent_id": "bolna_ag_edtech_02",
+      "status": "in-progress",
+      "created_at": "2026-12-10T13:30:00Z",
+      "provider": "plivo",
+      "context_details": {
+        "recipient_data": {"name": "Ananya Verma", "course": "Data Engineering"}
+      },
+      "telephony_data": {
+        "recording_url": null,
+        "duration": null
+      }
+    },
+    {
+      "id": "bolna_exec_prod_5120",
+      "agent_id": "bolna_ag_edtech_02",
+      "status": "call-disconnected",
+      "updated_at": "2026-12-10T13:31:25Z",
+      "hangup_by": "Callee",
+      "hangup_reason": "normal",
+      "telephony_data": {
+        "recording_url": null,
+        "duration": null
+      },
+      "total_cost": null
+    },
+    {
+      "id": "bolna_exec_prod_5120",
+      "agent_id": "bolna_ag_edtech_02",
+      "status": "completed",
+      "created_at": "2026-12-10T13:30:00Z",
+      "updated_at": "2026-12-10T13:31:25Z",
+      "conversation_duration": 85.0,
+      "total_cost": 0.145,
+      "termination_reason": "completed",
+      "answered_by_voice_mail": false,
+      "transcript": "assistant: Hi Ananya, following up on your Data Engineering bootcamp scholarship application.\nuser: Yes! Is the weekend cohort still open?\nassistant: It is! I'll email you the enrollment link right after this call.\nuser: Great, thank you!",
+      "telephony_data": {
+        "recording_url": "https://cdn.bolna.ai/recordings/bolna_exec_prod_5120.mp3",
+        "duration": 85.0
+      },
+      "extracted_data": {
+        "summary": "Confirmed weekend cohort availability for Data Engineering bootcamp with applicant Ananya Verma.",
+        "interested_cohort": "weekend"
+      }
+    }
+  ]
+}

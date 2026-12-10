@@ -1,0 +1,45 @@
+{
+  "events": [
+    {
+      "event": "call.started",
+      "call": {
+        "callId": "uv_prod_33910",
+        "agentId": "uv_agent_concierge_v2",
+        "created": "2026-12-10T12:00:00Z",
+        "joined": "2026-12-10T12:00:02Z",
+        "model": "fixie-ai/ultravox-v0_4",
+        "voice": "Terrence",
+        "temperature": 0.3,
+        "medium": {"twilio": {"callSid": "CA_uv_33910"}}
+      }
+    },
+    {
+      "event": "call.ended",
+      "call": {
+        "callId": "uv_prod_33910",
+        "agentId": "uv_agent_concierge_v2",
+        "created": "2026-12-10T12:00:00Z",
+        "ended": "2026-12-10T12:01:08Z",
+        "endReason": "hangup",
+        "shortSummary": "Guest confirmed late check-out at 2:00 PM for Room 412 at Grand Harbor Hotel.",
+        "recordingUrl": "https://cdn.ultravox.ai/recordings/uv_prod_33910.wav",
+        "messages": [
+          {"role": "MESSAGE_ROLE_AGENT", "text": "Good afternoon, Grand Harbor Hotel concierge. How may I assist you?"},
+          {"role": "MESSAGE_ROLE_USER", "text": "Hi, I'm in room 412. Can I request a late check-out until 2 PM tomorrow?"},
+          {"role": "MESSAGE_ROLE_AGENT", "text": "Certainly! I've updated room 412 for complimentary 2:00 PM late check-out tomorrow."}
+        ]
+      }
+    },
+    {
+      "event": "call.billed",
+      "call": {
+        "callId": "uv_prod_33910",
+        "billedDuration": "68s",
+        "metadata": {
+          "hotel_property": "Grand Harbor",
+          "room": "412"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "events": [
+    {
+      "event": "call.ended",
+      "data": {
+        "callId": "atoms_prod_9914",
+        "agentId": "atoms_ag_logistics_03",
+        "status": "completed",
+        "duration": 63.5,
+        "startTime": "2026-12-10T13:00:00Z",
+        "endTime": "2026-12-10T13:01:03Z",
+        "fromNumber": "+918044556677",
+        "toNumber": "+919900112233",
+        "direction": "outbound",
+        "disconnectionReason": "agent_hangup",
+        "language": "en-IN",
+        "voice_id": "lightning-v2-riya",
+        "cost": 0.038,
+        "recordingUrl": "https://cdn.smallest.ai/recordings/atoms_prod_9914.wav",
+        "messages": [
+          {"role": "assistant", "content": "Hello Rohan, calling from SwiftShip Logistics regarding parcel #AWB-77412."},
+          {"role": "user", "content": "Hi, can you deliver it after 6 PM today?"},
+          {"role": "assistant", "content": "Sure, I have rescheduled delivery for AWB-77412 to the 6 PM - 9 PM evening slot today."}
+        ],
+        "post_call_analysis": {
+          "summary": "Rescheduled delivery of parcel AWB-77412 for Rohan to the 6 PM - 9 PM slot today.",
+          "slot_updated": "18:00-21:00"
+        },
+        "variables": {
+          "awb": "AWB-77412",
+          "customer": "Rohan Kapoor"
+        }
+      }
+    }
+  ]
+}

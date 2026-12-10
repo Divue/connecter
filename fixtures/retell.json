@@ -1,0 +1,53 @@
+{
+  "events": [
+    {
+      "event": "call_started",
+      "call": {
+        "call_id": "call_retell_prod_8841",
+        "agent_id": "agent_retell_dental_01",
+        "call_type": "phone_call",
+        "call_status": "ongoing",
+        "from_number": "+14155550192",
+        "to_number": "+18005550140",
+        "direction": "inbound",
+        "start_timestamp": 1765353600000,
+        "retell_llm_dynamic_variables": {
+          "clinic_name": "BrightSmile Dental",
+          "patient_tier": "returning"
+        }
+      }
+    },
+    {
+      "event": "call_ended",
+      "call": {
+        "call_id": "call_retell_prod_8841",
+        "agent_id": "agent_retell_dental_01",
+        "call_type": "phone_call",
+        "call_status": "ended",
+        "start_timestamp": 1765353600000,
+        "end_timestamp": 1765353694500,
+        "duration_ms": 94500,
+        "disconnection_reason": "user_hangup",
+        "recording_url": "https://retell-recordings.s3.us-west-2.amazonaws.com/call_retell_prod_8841.wav",
+        "transcript": "Agent: Thank you for calling BrightSmile Dental, this is Maya. How can I help you today?\nUser: Hi Maya, this is Marcus Chen. I need to reschedule my cleaning from Thursday at 2 PM to Friday morning.\nAgent: Of course, Marcus! I see your Thursday appointment. We have an opening Friday at 9:30 AM with Dr. Patel. Does that work?\nUser: Friday at 9:30 AM is perfect, thank you!\nAgent: You're all set for Friday at 9:30 AM. Have a great day!"
+      }
+    },
+    {
+      "event": "call_analyzed",
+      "call": {
+        "call_id": "call_retell_prod_8841",
+        "agent_id": "agent_retell_dental_01",
+        "call_status": "ended",
+        "call_analysis": {
+          "call_summary": "Returning patient Marcus Chen rescheduled his dental cleaning from Thursday 2:00 PM to Friday 9:30 AM with Dr. Patel.",
+          "user_sentiment": "Positive",
+          "call_successful": true
+        },
+        "metadata": {
+          "appointment_id": "apt_49201",
+          "rescheduled": true
+        }
+      }
+    }
+  ]
+}

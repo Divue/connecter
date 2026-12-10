@@ -1,0 +1,49 @@
+{
+  "events": [
+    {
+      "event": "call.started",
+      "data": {
+        "call_id": "cart_prod_1189",
+        "agent_id": "cart_line_agent_09",
+        "start_time": "2026-12-10T15:00:00Z",
+        "voice_id": "sonic-2-english-us",
+        "model_id": "line-v1",
+        "language": "en",
+        "direction": "inbound",
+        "from_number": "+13105550122",
+        "to_number": "+18005550155"
+      }
+    },
+    {
+      "event": "call.ended",
+      "data": {
+        "call_id": "cart_prod_1189",
+        "start_time": "2026-12-10T15:00:00Z",
+        "end_time": "2026-12-10T15:00:49Z",
+        "end_reason": "user_hangup",
+        "audio_url": "https://cdn.cartesia.ai/recordings/cart_prod_1189.wav",
+        "turns": [
+          {"role": "assistant", "text": "Hello, Metro Fitness concierge speaking. How can I help?"},
+          {"role": "user", "text": "Can I freeze my membership for January while I'm traveling?"},
+          {"role": "assistant", "text": "Yes, I've placed a 1-month freeze on your membership for January 1 through January 31."}
+        ]
+      }
+    },
+    {
+      "event": "call.analyzed",
+      "data": {
+        "call_id": "cart_prod_1189",
+        "analysis": {
+          "summary": "Member requested a 1-month membership freeze for January; freeze applied for Jan 1-31."
+        },
+        "latency": {
+          "p50_ms": 165,
+          "p95_ms": 240
+        },
+        "metrics": {
+          "interruptions": 0
+        }
+      }
+    }
+  ]
+}

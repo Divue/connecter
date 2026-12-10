@@ -1,0 +1,46 @@
+{
+  "events": [
+    {
+      "event": "call.ended",
+      "data": {
+        "call_id": "tr_prod_6102",
+        "user_id": "rep_jordan_blake",
+        "started_at": "2026-12-10T11:00:00Z",
+        "ended_at": "2026-12-10T11:02:45Z",
+        "duration_seconds": 165.0,
+        "disposition": "demo_booked",
+        "prospect_name": "Priya Nair",
+        "prospect_phone": "+16505550148",
+        "rep_email": "jordan.blake@acmesales.io",
+        "recording_url": "https://cdn.trellus.ai/recordings/tr_prod_6102.mp3",
+        "utterances": [
+          {"speaker": "rep", "text": "Hi Priya, Jordan from Acme AI Dialer here—saw you downloaded our outbound playbook."},
+          {"speaker": "prospect", "text": "Hey Jordan, yes! We're evaluating dialers for our 12-person SDR team."},
+          {"speaker": "rep", "text": "Awesome. Would Thursday at 1:30 PM PT work for a 20-minute live coaching demo?"},
+          {"speaker": "prospect", "text": "Thursday 1:30 PM PT works. Send the invite!"}
+        ]
+      }
+    },
+    {
+      "event": "call.analyzed",
+      "data": {
+        "call_id": "tr_prod_6102",
+        "summary": "SDR rep Jordan Blake qualified prospect Priya Nair (12-person SDR team) and booked a live demo for Thursday 1:30 PM PT.",
+        "outcome": "meeting_scheduled",
+        "talk_ratio": 0.44,
+        "sentiment": "positive",
+        "objections_detected": [],
+        "coaching_insights": [
+          "Strong opening referencing inbound content download",
+          "Concise agenda-setting and clear CTA"
+        ],
+        "scorecard": {
+          "discovery": 90,
+          "closing": 95,
+          "overall": 92
+        },
+        "crm_sync_status": "synced"
+      }
+    }
+  ]
+}

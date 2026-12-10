@@ -1,0 +1,53 @@
+{
+  "events": [
+    {
+      "type": "runtime.call.start",
+      "data": {
+        "sessionID": "vf_sess_prod_2201",
+        "projectID": "vf_proj_airline_support",
+        "versionID": "ver_prod_12",
+        "environmentID": "production",
+        "userID": "+12065550177",
+        "startTime": 1765368000000,
+        "platform": "twilio",
+        "metadata": {
+          "callSid": "CA_vf_prod_2201"
+        }
+      }
+    },
+    {
+      "type": "runtime.call.end",
+      "data": {
+        "sessionID": "vf_sess_prod_2201",
+        "projectID": "vf_proj_airline_support",
+        "startTime": 1765368000000,
+        "endTime": 1765368092000,
+        "endReason": "user_hangup",
+        "turns": [
+          {"role": "assistant", "text": "Welcome to SkyLine Air. Please say or enter your 6-character booking reference."},
+          {"role": "user", "text": "KLM942."},
+          {"role": "assistant", "text": "Flight SL408 to Denver is on time, departing Gate B14 at 4:25 PM."}
+        ],
+        "metadata": {
+          "callSid": "CA_vf_prod_2201",
+          "recordingUrl": "https://cdn.voiceflow.com/recordings/CA_vf_prod_2201.mp3"
+        }
+      }
+    },
+    {
+      "type": "transcript.evaluated",
+      "data": {
+        "sessionID": "vf_sess_prod_2201",
+        "projectID": "vf_proj_airline_support",
+        "transcriptID": "tr_vf_2201",
+        "metadata": {
+          "callSid": "CA_vf_prod_2201"
+        },
+        "evaluation": {
+          "summary": "Caller checked flight SL408 status using booking reference KLM942; confirmed on-time departure from Gate B14 at 4:25 PM.",
+          "score": 5
+        }
+      }
+    }
+  ]
+}

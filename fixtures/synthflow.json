@@ -1,0 +1,37 @@
+{
+  "events": [
+    {
+      "call_id": "sf_prod_90312",
+      "model_id": "sf_model_real_estate_07",
+      "call_status": "completed",
+      "duration": 112.4,
+      "start_time": "1765354000000",
+      "end_time": "1765354112400",
+      "lead_name": "David Morales",
+      "lead_phone_number": "+16465550133",
+      "phone_number_from": "+12125550188",
+      "phone_number_to": "+16465550133",
+      "type_of_call": "outbound",
+      "end_call_reason": "completed_goal",
+      "telephony_disconnect_reason": "normal_clearing",
+      "telephony_rtp_mos": 4.41,
+      "recording_url": "https://cdn.synthflow.ai/recordings/sf_prod_90312.mp3",
+      "summary": "Qualified buyer David Morales for a 2-bedroom condo tour in Austin on Saturday at 11:00 AM; budget $650k.",
+      "transcript": "Agent: Hi David, this is Elena from Horizon Realty following up on your inquiry about downtown Austin condos.\nUser: Hey Elena, yeah I'm looking for a 2-bedroom around $650k.\nAgent: Great, we have three listings matching that range. Would you like to tour two of them this Saturday at 11 AM?\nUser: Saturday at 11 works great for me.\nAgent: Perfect, I've booked that and sent a calendar invite to your phone.",
+      "executed_actions": ["qualify_budget", "book_tour"],
+      "all_executed_actions": [
+        {"action": "qualify_budget", "status": "success"},
+        {"action": "book_tour", "status": "success", "slot": "2026-12-12T11:00:00-06:00"}
+      ],
+      "collected_variables": {
+        "budget_usd": 650000,
+        "bedrooms": 2,
+        "tour_day": "Saturday 11:00 AM"
+      },
+      "judge_results": {
+        "script_adherence": 0.96,
+        "goal_achieved": true
+      }
+    }
+  ]
+}

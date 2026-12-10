@@ -1,0 +1,35 @@
+{
+  "events": [
+    {
+      "event": "call.ended",
+      "data": {
+        "call_id": "ap_prod_3049",
+        "agent_id": "ap_agent_clinic_05",
+        "status": "completed",
+        "duration_seconds": 54.5,
+        "started_at": "2026-12-10T14:00:00Z",
+        "ended_at": "2026-12-10T14:00:54Z",
+        "from_number": "+14155550109",
+        "to_number": "+14155550199",
+        "direction": "inbound",
+        "disconnect_reason": "caller_hangup",
+        "sip_status": 200,
+        "cost": 0.062,
+        "recording": {
+          "url": "https://cdn.agentphone.ai/recordings/ap_prod_3049.mp3"
+        },
+        "turns": [
+          {"speaker": "agent", "text": "Thank you for calling Metro Urgent Care. Are you calling to check wait times?"},
+          {"speaker": "caller", "text": "Yes, how long is the wait at the downtown location right now?"},
+          {"speaker": "agent", "text": "The current wait time at Downtown Urgent Care is approximately 15 minutes."}
+        ],
+        "analysis": {
+          "summary": "Caller inquired about current wait time at Downtown Urgent Care; informed it is approximately 15 minutes."
+        },
+        "variables": {
+          "location": "downtown"
+        }
+      }
+    }
+  ]
+}
