@@ -4,3 +4,4 @@ calls.db
 __pycache__/
 .pytest_cache/
 *.pyc
+connectors_rules.md
