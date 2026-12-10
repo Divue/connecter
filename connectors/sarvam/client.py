@@ -33,7 +33,7 @@ async def sync_calls(
     max_pages: int = 10,
 ) -> list[StandardCall]:
     """Fetch call logs from Sarvam REST API, normalize, and upsert into DB."""
-    key = api_key if api_key is not None else os.getenv("SARVAM_API_KEY", "")
+    key = (api_key if api_key is not None else os.getenv("SARVAM_API_KEY", "")).strip()
     if not key:
         raise ValueError("SARVAM_API_KEY is not configured")
 

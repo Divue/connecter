@@ -12,7 +12,7 @@ def verify_bland_signature(
     """Verify Bland AI's X-Webhook-Signature header (HMAC-SHA256 lowercase hex digest)."""
     webhook_secret = (
         secret if secret is not None else os.getenv("BLAND_WEBHOOK_SECRET", "")
-    )
+    ).strip()
     if not webhook_secret or not signature:
         return False
 
@@ -22,4 +22,4 @@ def verify_bland_signature(
         hashlib.sha256,
     ).hexdigest()
 
-    return hmac.compare_digest(expected_digest, signature)
+    return hmac.compare_digest(expected_digest, signature.strip().lower())

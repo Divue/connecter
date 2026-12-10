@@ -16,7 +16,7 @@ def verify_smallest_atoms_signature(
         secret
         if secret is not None
         else os.getenv("SMALLEST_ATOMS_WEBHOOK_SECRET", "")
-    )
+    ).strip()
     if not webhook_secret:
         return False
 

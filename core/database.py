@@ -10,8 +10,10 @@ DB_PATH = Path(os.getenv("DATABASE_PATH", str(Path(__file__).resolve().parent.pa
 
 
 def _get_connection() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=5.0)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA busy_timeout=5000;")
     return conn
 
 
@@ -130,7 +132,9 @@ def upsert_call(call: StandardCall) -> None:
         if call.raw_metadata:
             merged_metadata.update(call.raw_metadata)
 
-        raw_metadata_json = json.dumps(merged_metadata) if merged_metadata else None
+        raw_metadata_json = (
+            json.dumps(merged_metadata, ensure_ascii=False) if merged_metadata else None
+        )
 
         conn.execute(
             """
@@ -159,7 +163,9 @@ def upsert_call(call: StandardCall) -> None:
                 ended_at = COALESCE(excluded.ended_at, calls.ended_at),
                 raw_metadata = COALESCE(excluded.raw_metadata, calls.raw_metadata),
                 status = CASE
-                    WHEN calls.status IN ('ended', 'completed') AND excluded.status IN ('ongoing', 'in_progress', 'queued', 'unknown') THEN calls.status
+                    WHEN LOWER(COALESCE(calls.status, '')) IN ('completed', 'ended', 'failed')
+                         AND LOWER(COALESCE(excluded.status, '')) IN ('in_progress', 'ongoing', 'started', 'ringing', 'queued', 'initiated', 'unknown', '')
+                    THEN calls.status
                     ELSE COALESCE(excluded.status, calls.status)
                 END,
                 updated_at = CURRENT_TIMESTAMP

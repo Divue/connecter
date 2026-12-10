@@ -18,7 +18,7 @@ async def sync_calls(
     max_pages: int = 10,
 ) -> list[StandardCall]:
     """Fetch calls from Cartesia REST API /agents/calls, normalize, and upsert."""
-    key = api_key if api_key is not None else os.getenv("CARTESIA_API_KEY", "")
+    key = (api_key if api_key is not None else os.getenv("CARTESIA_API_KEY", "")).strip()
     if not key:
         raise ValueError("CARTESIA_API_KEY is not configured")
 
@@ -38,11 +38,15 @@ async def sync_calls(
 
     all_calls: list[StandardCall] = []
     starting_after: Optional[str] = None
+    seen_cursors: set[str] = set()
 
     async with httpx.AsyncClient(timeout=15.0) as client:
         for _ in range(max_pages):
             params: dict[str, object] = {"limit": limit}
             if starting_after is not None:
+                if starting_after in seen_cursors:
+                    break
+                seen_cursors.add(starting_after)
                 params["starting_after"] = starting_after
 
             response = await client.get(endpoint, headers=headers, params=params)

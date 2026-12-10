@@ -31,7 +31,7 @@ def _verify_ed25519(
         pub_bytes = base64.b64decode(public_key_b64.strip(), validate=True)
         sig_bytes = base64.b64decode(signature_b64.strip(), validate=True)
         pub_key = Ed25519PublicKey.from_public_bytes(pub_bytes)
-        signed_payload = f"{timestamp.strip()}.".encode("utf-8") + raw_body
+        signed_payload = f"{timestamp.strip()}|".encode("utf-8") + raw_body
         pub_key.verify(sig_bytes, signed_payload)
         return True
     except (InvalidSignature, ValueError, TypeError):
@@ -57,7 +57,7 @@ def verify_telnyx_signature(
             public_key
             if public_key is not None
             else os.getenv("TELNYX_PUBLIC_KEY", "")
-        )
+        ).strip()
         return _verify_ed25519(
             raw_body=raw_body,
             signature_b64=ed25519_signature,
@@ -71,7 +71,7 @@ def verify_telnyx_signature(
             webhook_secret
             if webhook_secret is not None
             else os.getenv("TELNYX_WEBHOOK_SECRET", "")
-        )
+        ).strip()
         if not secret:
             return False
         clean_sig = hmac_signature.strip()

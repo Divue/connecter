@@ -29,7 +29,7 @@ async def sync_calls(
     max_pages: int = 10,
 ) -> list[StandardCall]:
     """Fetch executions from Bolna REST API, normalize, and upsert into DB."""
-    key = api_key if api_key is not None else os.getenv("BOLNA_API_KEY", "")
+    key = (api_key if api_key is not None else os.getenv("BOLNA_API_KEY", "")).strip()
     if not key:
         raise ValueError("BOLNA_API_KEY is not configured")
 

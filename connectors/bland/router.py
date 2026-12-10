@@ -23,9 +23,13 @@ def process_bland_webhook_event(event_type: str, call: StandardCall) -> None:
 def _derive_event_type(payload: dict[str, Any], call: StandardCall) -> str:
     if payload.get("event_id"):
         return str(payload["event_id"])
+    if payload.get("event_type"):
+        return str(payload["event_type"])
+    if payload.get("category"):
+        return str(payload["category"])
     if payload.get("event"):
         return str(payload["event"])
-    return call.status or "webhook"
+    return call.status or "post_call"
 
 
 @router.post("/webhooks/bland")

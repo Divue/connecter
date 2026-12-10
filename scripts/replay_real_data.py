@@ -75,7 +75,7 @@ def sign_request(
     if platform == "sarvam":
         return {"X-Sarvam-Signature": _hmac_hex(raw_body, env["SARVAM_WEBHOOK_SECRET"])}
     if platform == "telnyx":
-        signed = f"{ts}.".encode("utf-8") + raw_body
+        signed = f"{ts}|".encode("utf-8") + raw_body
         sig_b64 = base64.b64encode(telnyx_priv.sign(signed)).decode("utf-8")
         return {"telnyx-signature-ed25519": sig_b64, "telnyx-timestamp": ts}
     if platform == "trellus":

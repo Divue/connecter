@@ -32,7 +32,7 @@ async def sync_calls(
     max_pages: int = 10,
 ) -> list[StandardCall]:
     """Fetch call logs from Smallest AI Atoms REST API, normalize, and upsert."""
-    key = api_key if api_key is not None else os.getenv("SMALLEST_ATOMS_API_KEY", "")
+    key = (api_key if api_key is not None else os.getenv("SMALLEST_ATOMS_API_KEY", "")).strip()
     if not key:
         raise ValueError("SMALLEST_ATOMS_API_KEY is not configured")
 

@@ -62,7 +62,7 @@ def verify_voiceflow_signature(
     """Verify Voiceflow webhook authenticity via Svix (primary) or HMAC-SHA256 fallback."""
     webhook_secret = (
         secret if secret is not None else os.getenv("VOICEFLOW_WEBHOOK_SECRET", "")
-    )
+    ).strip()
     if not webhook_secret:
         return False
 

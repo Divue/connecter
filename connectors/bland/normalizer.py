@@ -55,6 +55,10 @@ def _extract_duration_seconds(raw_call: dict[str, Any]) -> Optional[float]:
 
 
 def _extract_status(raw_call: dict[str, Any]) -> str:
+    err_msg = raw_call.get("error_message")
+    if isinstance(err_msg, str) and err_msg.strip():
+        return "failed"
+
     raw_status = raw_call.get("status")
     if isinstance(raw_status, str) and raw_status.strip():
         return raw_status.strip().lower()

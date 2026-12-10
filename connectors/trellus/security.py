@@ -14,7 +14,7 @@ def verify_trellus_signature(
     """Verify Trellus webhook HMAC-SHA256 signature or secret token fallback."""
     webhook_secret = (
         secret if secret is not None else os.getenv("TRELLUS_WEBHOOK_SECRET", "")
-    )
+    ).strip()
     if not webhook_secret:
         return False
 

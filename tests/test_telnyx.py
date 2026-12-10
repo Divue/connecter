@@ -27,7 +27,7 @@ _PUBLIC_KEY_B64 = base64.b64encode(
 
 def sign_telnyx_ed25519(raw_body: bytes, timestamp: int | None = None) -> tuple[str, str]:
     ts = str(timestamp if timestamp is not None else int(time.time()))
-    signed_payload = f"{ts}.".encode("utf-8") + raw_body
+    signed_payload = f"{ts}|".encode("utf-8") + raw_body
     sig_b64 = base64.b64encode(_PRIVATE_KEY.sign(signed_payload)).decode("utf-8")
     return sig_b64, ts
 

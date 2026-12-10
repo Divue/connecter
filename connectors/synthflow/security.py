@@ -12,7 +12,7 @@ def verify_synthflow_signature(
     """Verify Synthflow's HMAC-SHA256 webhook signature over exact raw body bytes."""
     webhook_secret = (
         secret if secret is not None else os.getenv("SYNTHFLOW_WEBHOOK_SECRET", "")
-    )
+    ).strip()
     if not webhook_secret or not signature:
         return False
 

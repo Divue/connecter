@@ -18,7 +18,7 @@ async def sync_calls(
     max_pages: int = 10,
 ) -> list[StandardCall]:
     """Fetch conversations from Botpress Chat API, optionally hydrate messages, and upsert."""
-    key = api_key if api_key is not None else os.getenv("BOTPRESS_API_KEY", "")
+    key = (api_key if api_key is not None else os.getenv("BOTPRESS_API_KEY", "")).strip()
     if not key:
         raise ValueError("BOTPRESS_API_KEY is not configured")
 
@@ -38,11 +38,15 @@ async def sync_calls(
 
     all_calls: list[StandardCall] = []
     next_token: Optional[str] = None
+    seen_tokens: set[str] = set()
 
     async with httpx.AsyncClient(timeout=15.0) as client:
         for _ in range(max_pages):
             params: dict[str, object] = {}
             if next_token:
+                if next_token in seen_tokens:
+                    break
+                seen_tokens.add(next_token)
                 params["nextToken"] = next_token
 
             response = await client.get(conv_endpoint, headers=headers, params=params)

@@ -29,7 +29,7 @@ async def sync_calls(
     max_pages: int = 10,
 ) -> list[StandardCall]:
     """Fetch calls from AgentPhone REST API, normalize, and upsert into DB."""
-    key = api_key if api_key is not None else os.getenv("AGENTPHONE_API_KEY", "")
+    key = (api_key if api_key is not None else os.getenv("AGENTPHONE_API_KEY", "")).strip()
     if not key:
         raise ValueError("AGENTPHONE_API_KEY is not configured")
 
@@ -46,11 +46,15 @@ async def sync_calls(
     all_calls: list[StandardCall] = []
     current_offset = offset
     cursor: Optional[str] = None
+    seen_cursors: set[str] = set()
 
     async with httpx.AsyncClient(timeout=15.0) as client:
         for _ in range(max_pages):
             params: dict[str, object] = {"limit": limit}
             if cursor is not None:
+                if cursor in seen_cursors:
+                    break
+                seen_cursors.add(cursor)
                 params["cursor"] = cursor
             else:
                 params["offset"] = current_offset

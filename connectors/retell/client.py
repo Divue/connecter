@@ -17,7 +17,7 @@ async def sync_calls(
     max_pages: int = 10,
 ) -> list[StandardCall]:
     """Fetch recent calls from Retell AI's REST API, normalize, and persist them."""
-    key = api_key if api_key is not None else os.getenv("RETELL_API_KEY", "")
+    key = (api_key if api_key is not None else os.getenv("RETELL_API_KEY", "")).strip()
     if not key:
         raise ValueError("RETELL_API_KEY is not configured")
 
@@ -29,9 +29,14 @@ async def sync_calls(
 
     all_calls: list[StandardCall] = []
     next_key = pagination_key
+    seen_keys: set[str] = set()
 
     async with httpx.AsyncClient(timeout=15.0) as client:
         for _ in range(max_pages):
+            if next_key is not None:
+                if next_key in seen_keys:
+                    break
+                seen_keys.add(next_key)
             payload: dict[str, object] = {"limit": limit}
             if next_key is not None:
                 payload["pagination_key"] = next_key

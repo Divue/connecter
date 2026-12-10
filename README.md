@@ -2,6 +2,8 @@
 
 Modular FastAPI service providing real-time webhook ingestion and async REST API synchronization across **13 Voice AI platforms**. Every connector authenticates incoming requests against exact raw body bytes, acknowledges immediately with `204 No Content`, normalizes vendor-specific payloads into a unified `StandardCall` schema, and persists records to SQLite with idempotent deduplication and non-destructive `COALESCE` upserts.
 
+For full route, auth, schema, and mapping details, see [CONNECTOR_REFERENCE.md](./CONNECTOR_REFERENCE.md).
+
 ## Supported Platforms (13)
 
 | Platform | Webhook Route | Webhook Verification | Async REST Pull (`client.py`) |

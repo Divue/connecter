@@ -10,7 +10,7 @@ def verify_retell_signature(
     api_key: Optional[str] = None,
 ) -> bool:
     """Verify Retell's X-Retell-Signature header over the exact raw request body."""
-    key = api_key if api_key is not None else os.getenv("RETELL_API_KEY", "")
+    key = (api_key if api_key is not None else os.getenv("RETELL_API_KEY", "")).strip()
     if not key or not signature:
         return False
 

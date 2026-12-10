@@ -14,7 +14,7 @@ def verify_sarvam_signature(
     """Verify Sarvam webhook HMAC-SHA256 signature or secret token fallback."""
     webhook_secret = (
         secret if secret is not None else os.getenv("SARVAM_WEBHOOK_SECRET", "")
-    )
+    ).strip()
     if not webhook_secret:
         return False
 

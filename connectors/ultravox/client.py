@@ -17,7 +17,7 @@ async def sync_calls(
     max_pages: int = 10,
 ) -> list[StandardCall]:
     """Fetch calls from Ultravox REST API, optionally hydrate messages, and upsert."""
-    key = api_key if api_key is not None else os.getenv("ULTRAVOX_API_KEY", "")
+    key = (api_key if api_key is not None else os.getenv("ULTRAVOX_API_KEY", "")).strip()
     if not key:
         raise ValueError("ULTRAVOX_API_KEY is not configured")
 
@@ -31,11 +31,13 @@ async def sync_calls(
     init_db()
     headers = {"X-API-Key": key}
     all_calls: list[StandardCall] = []
+    seen_urls: set[str] = set()
 
     async with httpx.AsyncClient(timeout=15.0) as client:
         for _ in range(max_pages):
-            if not next_url:
+            if not next_url or next_url in seen_urls:
                 break
+            seen_urls.add(next_url)
 
             response = await client.get(next_url, headers=headers)
             response.raise_for_status()
