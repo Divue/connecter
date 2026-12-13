@@ -66,6 +66,15 @@ async def handle_telnyx_webhook(
     if not isinstance(payload, dict):
         raise HTTPException(status_code=400, detail="Invalid JSON payload")
 
+    data_obj = payload.get("data")
+    if isinstance(data_obj, dict) and data_obj.get("event_type") == "call.transcription":
+        inner_payload = data_obj.get("payload")
+        if isinstance(inner_payload, dict) and (
+            inner_payload.get("is_final") is False
+            or inner_payload.get("final") is False
+        ):
+            return Response(status_code=204)
+
     normalized_call = normalize_telnyx_call(payload)
     event_key = _derive_event_key(payload, normalized_call)
 

@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 import math
 from typing import Any, Optional
+from urllib.parse import urlparse
 
 from core.models import StandardCall
 
@@ -15,6 +16,11 @@ _ATOMS_METADATA_KEYS = (
     "cost",
     "language",
     "voice_id",
+    "conversationType",
+    "toolCallPayloadsOmitted",
+    "delivery_id",
+    "callData",
+    "metadata",
 )
 
 _STATUS_MAP = {
@@ -42,6 +48,18 @@ def _extract_transcript(call_obj: dict[str, Any]) -> Optional[str]:
     transcript = call_obj.get("transcript")
     if isinstance(transcript, str) and transcript.strip():
         return transcript
+    if isinstance(transcript, list) and transcript:
+        lines: list[str] = []
+        for turn in transcript:
+            if not isinstance(turn, dict):
+                continue
+            text = turn.get("content") or turn.get("text") or turn.get("message")
+            if not isinstance(text, str) or not text.strip():
+                continue
+            role = turn.get("role") or turn.get("speaker") or "unknown"
+            lines.append(f"{role}: {text}")
+        if lines:
+            return "\n".join(lines)
 
     for key in ("messages", "conversation"):
         items = call_obj.get(key)
@@ -73,10 +91,14 @@ def _extract_summary(call_obj: dict[str, Any]) -> Optional[str]:
     return None
 
 
-def _extract_durations(call_obj: dict[str, Any]) -> tuple[Optional[float], Optional[int]]:
+def _extract_durations(
+    call_obj: dict[str, Any], call_data: dict[str, Any]
+) -> tuple[Optional[float], Optional[int]]:
     sec_val = call_obj.get("duration")
     if sec_val is None:
         sec_val = call_obj.get("duration_seconds")
+    if sec_val is None:
+        sec_val = call_data.get("callDuration")
 
     if sec_val is not None and not isinstance(sec_val, bool):
         try:
@@ -130,9 +152,12 @@ def _format_timestamp(value: Any) -> Optional[str]:
 def normalize_smallest_atoms_call(raw_payload: dict[str, Any]) -> StandardCall:
     """Map a Smallest AI Atoms webhook or REST call object into StandardCall."""
     call_obj, event_name = _unwrap_payload(raw_payload)
+    meta = call_obj.get("metadata") if isinstance(call_obj.get("metadata"), dict) else {}
+    call_data = call_obj.get("callData") if isinstance(call_obj.get("callData"), dict) else {}
 
     external_id = str(
-        call_obj.get("callId")
+        meta.get("callId")
+        or call_obj.get("callId")
         or call_obj.get("call_id")
         or call_obj.get("conversation_id")
         or call_obj.get("id")
@@ -145,9 +170,14 @@ def normalize_smallest_atoms_call(raw_payload: dict[str, Any]) -> StandardCall:
     )
     agent_id = str(raw_agent) if raw_agent is not None else None
 
-    duration_seconds, duration_ms = _extract_durations(call_obj)
+    duration_seconds, duration_ms = _extract_durations(call_obj, call_data)
 
-    raw_status = call_obj.get("status") or call_obj.get("call_status") or event_name
+    raw_status = (
+        call_data.get("callStatus")
+        or call_obj.get("status")
+        or call_obj.get("call_status")
+        or event_name
+    )
     if isinstance(raw_status, str) and raw_status.strip():
         cleaned = raw_status.strip().lower()
         status = _STATUS_MAP.get(cleaned, cleaned)
@@ -155,24 +185,44 @@ def normalize_smallest_atoms_call(raw_payload: dict[str, Any]) -> StandardCall:
         status = "unknown"
 
     started_raw = (
-        call_obj.get("startTime")
+        call_data.get("answerTime")
+        or call_obj.get("startTime")
         or call_obj.get("started_at")
         or call_obj.get("createdAt")
     )
-    ended_raw = call_obj.get("endTime") or call_obj.get("ended_at")
+    ended_raw = (
+        call_data.get("endTime")
+        or call_obj.get("endTime")
+        or call_obj.get("ended_at")
+    )
 
     raw_metadata = {
         key: call_obj.get(key)
         for key in _ATOMS_METADATA_KEYS
         if call_obj.get(key) is not None
     }
+    if call_data:
+        for src_key, meta_key in (
+            ("callDirection", "direction"),
+            ("fromNumber", "fromNumber"),
+            ("toNumber", "toNumber"),
+        ):
+            if call_data.get(src_key) is not None and meta_key not in raw_metadata:
+                raw_metadata[meta_key] = call_data[src_key]
 
     raw_rec = (
-        call_obj.get("recordingUrl")
+        call_data.get("recordingUrl")
+        or call_obj.get("recordingUrl")
         or call_obj.get("recording_url")
         or call_obj.get("audio_url")
     )
-    recording_url = raw_rec if isinstance(raw_rec, str) and raw_rec.strip() else None
+    recording_url: Optional[str] = None
+    if isinstance(raw_rec, str):
+        s = raw_rec.strip()
+        if s and not any(ord(c) < 32 or ord(c) == 127 for c in s):
+            p = urlparse(s)
+            if p.scheme.lower() in ("http", "https") and bool(p.netloc):
+                recording_url = s
 
     return StandardCall(
         external_id=external_id,

@@ -1,12 +1,25 @@
 import json
+import math
 import os
 import sqlite3
+import threading
 from pathlib import Path
 from typing import Any
 
 from core.models import StandardCall
 
 DB_PATH = Path(os.getenv("DATABASE_PATH", str(Path(__file__).resolve().parent.parent / "calls.db")))
+_DB_WRITE_LOCK = threading.Lock()
+
+
+def _sanitize_json_value(obj: Any) -> Any:
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {k: _sanitize_json_value(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sanitize_json_value(v) for v in obj]
+    return obj
 
 
 def _get_connection() -> sqlite3.Connection:
@@ -102,15 +115,17 @@ def record_webhook_event(
     platform: str = "retell",
 ) -> bool:
     """Record a webhook event; return False if already processed (duplicate)."""
-    if not external_id or not external_id.strip():
+    clean_id = external_id.strip() if isinstance(external_id, str) else ""
+    if not clean_id:
         return False
     try:
-        with _get_connection() as conn:
-            conn.execute(
-                "INSERT INTO webhook_events (platform, event_type, external_id) VALUES (?, ?, ?)",
-                (platform, event_type, external_id),
-            )
-            conn.commit()
+        with _DB_WRITE_LOCK:
+            with _get_connection() as conn:
+                conn.execute(
+                    "INSERT INTO webhook_events (platform, event_type, external_id) VALUES (?, ?, ?)",
+                    (platform, event_type, clean_id),
+                )
+                conn.commit()
         return True
     except sqlite3.IntegrityError:
         return False
@@ -118,78 +133,83 @@ def record_webhook_event(
 
 def upsert_call(call: StandardCall) -> None:
     """Insert or update a call, preserving existing non-null fields."""
-    if not call.external_id or not call.external_id.strip():
+    clean_id = call.external_id.strip() if isinstance(call.external_id, str) else ""
+    if not clean_id:
         return
-    with _get_connection() as conn:
-        merged_metadata: dict[str, Any] = {}
-        existing_row = conn.execute(
-            "SELECT raw_metadata FROM calls WHERE platform = ? AND external_id = ?",
-            (call.platform, call.external_id),
-        ).fetchone()
-        if existing_row and existing_row["raw_metadata"]:
-            try:
-                loaded = json.loads(existing_row["raw_metadata"])
-                if isinstance(loaded, dict):
-                    merged_metadata.update(loaded)
-            except (json.JSONDecodeError, TypeError):
-                pass
-        if call.raw_metadata:
-            merged_metadata.update(call.raw_metadata)
+    with _DB_WRITE_LOCK:
+        with _get_connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            merged_metadata: dict[str, Any] = {}
+            existing_row = conn.execute(
+                "SELECT raw_metadata FROM calls WHERE platform = ? AND external_id = ?",
+                (call.platform, clean_id),
+            ).fetchone()
+            if existing_row and existing_row["raw_metadata"]:
+                try:
+                    loaded = json.loads(existing_row["raw_metadata"])
+                    if isinstance(loaded, dict):
+                        merged_metadata.update(_sanitize_json_value(loaded))
+                except (json.JSONDecodeError, TypeError):
+                    pass
+            if call.raw_metadata:
+                merged_metadata.update(_sanitize_json_value(call.raw_metadata))
 
-        raw_metadata_json = (
-            json.dumps(merged_metadata, ensure_ascii=False) if merged_metadata else None
-        )
+            raw_metadata_json = (
+                json.dumps(merged_metadata, ensure_ascii=False, allow_nan=False)
+                if merged_metadata
+                else None
+            )
 
-        conn.execute(
-            """
-            INSERT INTO calls (
-                external_id,
-                platform,
-                agent_id,
-                transcript,
-                summary,
-                recording_url,
-                duration_ms,
-                duration_seconds,
-                status,
-                started_at,
-                ended_at,
-                raw_metadata
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(platform, external_id) DO UPDATE SET
-                agent_id = COALESCE(excluded.agent_id, calls.agent_id),
-                transcript = COALESCE(excluded.transcript, calls.transcript),
-                summary = COALESCE(excluded.summary, calls.summary),
-                recording_url = COALESCE(excluded.recording_url, calls.recording_url),
-                duration_ms = COALESCE(excluded.duration_ms, calls.duration_ms),
-                duration_seconds = COALESCE(excluded.duration_seconds, calls.duration_seconds),
-                started_at = COALESCE(excluded.started_at, calls.started_at),
-                ended_at = COALESCE(excluded.ended_at, calls.ended_at),
-                raw_metadata = COALESCE(excluded.raw_metadata, calls.raw_metadata),
-                status = CASE
-                    WHEN LOWER(COALESCE(calls.status, '')) IN ('completed', 'ended', 'failed')
-                         AND LOWER(COALESCE(excluded.status, '')) IN ('in_progress', 'ongoing', 'started', 'ringing', 'queued', 'initiated', 'unknown', '')
-                    THEN calls.status
-                    ELSE COALESCE(excluded.status, calls.status)
-                END,
-                updated_at = CURRENT_TIMESTAMP
-            """,
-            (
-                call.external_id,
-                call.platform,
-                call.agent_id,
-                call.transcript,
-                call.summary,
-                call.recording_url,
-                call.duration_ms,
-                call.duration_seconds,
-                call.status,
-                call.started_at,
-                call.ended_at,
-                raw_metadata_json,
-            ),
-        )
-        conn.commit()
+            conn.execute(
+                """
+                INSERT INTO calls (
+                    external_id,
+                    platform,
+                    agent_id,
+                    transcript,
+                    summary,
+                    recording_url,
+                    duration_ms,
+                    duration_seconds,
+                    status,
+                    started_at,
+                    ended_at,
+                    raw_metadata
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(platform, external_id) DO UPDATE SET
+                    agent_id = COALESCE(excluded.agent_id, calls.agent_id),
+                    transcript = COALESCE(excluded.transcript, calls.transcript),
+                    summary = COALESCE(excluded.summary, calls.summary),
+                    recording_url = COALESCE(excluded.recording_url, calls.recording_url),
+                    duration_ms = COALESCE(excluded.duration_ms, calls.duration_ms),
+                    duration_seconds = COALESCE(excluded.duration_seconds, calls.duration_seconds),
+                    started_at = COALESCE(excluded.started_at, calls.started_at),
+                    ended_at = COALESCE(excluded.ended_at, calls.ended_at),
+                    raw_metadata = COALESCE(excluded.raw_metadata, calls.raw_metadata),
+                    status = CASE
+                        WHEN LOWER(COALESCE(calls.status, '')) IN ('completed', 'ended', 'failed')
+                             AND LOWER(COALESCE(excluded.status, '')) IN ('in_progress', 'ongoing', 'started', 'ringing', 'queued', 'initiated', 'unknown', '')
+                        THEN calls.status
+                        ELSE COALESCE(excluded.status, calls.status)
+                    END,
+                    updated_at = CURRENT_TIMESTAMP
+                """,
+                (
+                    clean_id,
+                    call.platform,
+                    call.agent_id,
+                    call.transcript,
+                    call.summary,
+                    call.recording_url,
+                    call.duration_ms,
+                    call.duration_seconds,
+                    call.status,
+                    call.started_at,
+                    call.ended_at,
+                    raw_metadata_json,
+                ),
+            )
+            conn.commit()
 
 
 def get_all_calls() -> list[dict[str, Any]]:
@@ -204,7 +224,7 @@ def get_all_calls() -> list[dict[str, Any]]:
         raw_meta = item.get("raw_metadata")
         if isinstance(raw_meta, str):
             try:
-                item["raw_metadata"] = json.loads(raw_meta)
+                item["raw_metadata"] = _sanitize_json_value(json.loads(raw_meta))
             except json.JSONDecodeError:
                 item["raw_metadata"] = {}
         elif raw_meta is None:

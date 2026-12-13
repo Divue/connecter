@@ -73,11 +73,11 @@ asyncio.run(backfill())
 | `ultravox` | `POST /webhooks/ultravox` | `ULTRAVOX_API_KEY`, `ULTRAVOX_WEBHOOK_SECRET`, `ULTRAVOX_BASE_URL` | `X-Ultravox-Webhook-Signature` + `X-Ultravox-Webhook-Timestamp` (HMAC, rotated secrets) / `X-Webhook-Signature` | `GET {ULTRAVOX_BASE_URL}/calls` (+ `/calls/{callId}/messages`) |
 | `voiceflow` | `POST /webhooks/voiceflow` | `VOICEFLOW_API_KEY`, `VOICEFLOW_WEBHOOK_SECRET`, `VOICEFLOW_PROJECT_ID`, `VOICEFLOW_BASE_URL` | `svix-id`, `svix-timestamp`, `svix-signature` (Svix `whsec_`) / `X-Voiceflow-Signature`, `X-Webhook-Signature` (HMAC) | `GET {VOICEFLOW_BASE_URL}/v2/transcripts/{VOICEFLOW_PROJECT_ID}` |
 | `smallest_atoms` | `POST /webhooks/smallest-atoms` | `SMALLEST_ATOMS_API_KEY`, `SMALLEST_ATOMS_WEBHOOK_SECRET`, `SMALLEST_ATOMS_BASE_URL` | `X-Atoms-Signature`, `X-Smallest-Signature`, `X-Webhook-Signature` (HMAC) / `X-Webhook-Secret` / `Authorization: Bearer` | `GET {SMALLEST_ATOMS_BASE_URL}/conversation` |
-| `bolna` | `POST /webhooks/bolna` | `BOLNA_API_KEY`, `BOLNA_WEBHOOK_SECRET`, `BOLNA_AGENT_ID`, `BOLNA_BASE_URL` | `X-Bolna-Signature`, `X-Webhook-Signature` (HMAC) / `X-Webhook-Secret` / `Authorization: Bearer` | `GET {BOLNA_BASE_URL}/agent/{BOLNA_AGENT_ID}/executions` or `/executions` |
+| `bolna` | `POST /webhooks/bolna` (optional `?agent_name=`) | `BOLNA_API_KEY`, `BOLNA_WEBHOOK_SECRET`, `BOLNA_ALLOW_UNSIGNED`, `BOLNA_AGENT_ID`, `BOLNA_BASE_URL` | `X-Bolna-Signature`, `X-Webhook-Signature` (HMAC) / `X-Webhook-Secret` / `Authorization: Bearer` (or unsigned if `BOLNA_ALLOW_UNSIGNED=true` & no secret) | `GET {BOLNA_BASE_URL}/agent/{BOLNA_AGENT_ID}/executions` or `/executions` |
 | `agentphone` | `POST /webhooks/agentphone` | `AGENTPHONE_API_KEY`, `AGENTPHONE_WEBHOOK_SECRET`, `AGENTPHONE_BASE_URL` | `X-AgentPhone-Signature`, `X-Webhook-Signature` (HMAC) / `X-Webhook-Secret` / `Authorization: Bearer` | `GET {AGENTPHONE_BASE_URL}/calls` |
 | `botpress` | `POST /webhooks/botpress` | `BOTPRESS_API_KEY`, `BOTPRESS_BOT_ID`, `BOTPRESS_WEBHOOK_SECRET`, `BOTPRESS_BASE_URL` | `X-Botpress-Signature`, `X-Webhook-Signature` (HMAC) / `X-Webhook-Secret` / `Authorization: Bearer` | `GET {BOTPRESS_BASE_URL}/v1/chat/conversations` (+ `/v1/chat/messages`) |
 | `cartesia` | `POST /webhooks/cartesia` | `CARTESIA_API_KEY`, `CARTESIA_WEBHOOK_SECRET`, `CARTESIA_BASE_URL` | `x-webhook-secret` / `webhook-id`+`webhook-timestamp`+`webhook-signature` (Standard Webhooks) / `X-Cartesia-Signature`, `X-Webhook-Signature` / `X-API-Key` / `Authorization: Bearer` | `GET {CARTESIA_BASE_URL}/agents/calls` |
-| `pipecat` | `POST /webhooks/pipecat` | `PIPECAT_API_KEY`, `PIPECAT_WEBHOOK_SECRET`, `PIPECAT_AGENT_NAME`, `PIPECAT_BASE_URL` | `svix-id`+`svix-timestamp`+`svix-signature` / `webhook-id`+`webhook-timestamp`+`webhook-signature` (Svix `whsec_`) / `X-Pipecat-Signature`, `X-Webhook-Signature`, `X-Webhook-Secret`, `Authorization: Bearer` | `GET {PIPECAT_BASE_URL}/agents/{PIPECAT_AGENT_NAME}/sessions` |
+| `pipecat` | `POST /webhooks/pipecat`, `POST /webhooks/pipecat/traces` | `PIPECAT_API_KEY`, `PIPECAT_WEBHOOK_SECRET`, `PIPECAT_AGENT_NAME`, `PIPECAT_BASE_URL` | `svix-id`+`svix-timestamp`+`svix-signature` / `webhook-id`+`webhook-timestamp`+`webhook-signature` (Svix `whsec_`) / `X-Pipecat-Signature`, `X-Webhook-Signature`, `X-Webhook-Secret`, `Authorization: Bearer` | `GET {PIPECAT_BASE_URL}/agents/{PIPECAT_AGENT_NAME}/sessions` |
 
 ---
 
@@ -155,7 +155,7 @@ Defined in `core/models.py`:
 - **Fixture:** [`fixtures/telnyx.json`](./fixtures/telnyx.json)
 
 ### 6. Trellus (`trellus`)
-- **Webhook:** `POST /webhooks/trellus`
+- **Webhook:** `POST /webhooks/trellus` (optional `?agent_name=` query param)
 - **Env Vars:** `TRELLUS_API_KEY` (REST), `TRELLUS_WEBHOOK_SECRET` (webhook), `TRELLUS_BASE_URL` (optional, default `https://api.trellus.ai/v1`)
 - **Auth:** `X-Trellus-Signature` / `X-Webhook-Signature` (HMAC-SHA256 hex), or fallback `X-Webhook-Secret` / `Authorization: Bearer <secret>`.
 - **REST Pull:** `from connectors.trellus import sync_calls` → `await sync_calls(api_key=None, base_url=None, limit=50, offset=0, max_pages=10)` (cursor + offset pagination with cycle guard).
@@ -167,6 +167,7 @@ Defined in `core/models.py`:
 - **Webhook:** `POST /webhooks/ultravox`
 - **Env Vars:** `ULTRAVOX_API_KEY` (REST), `ULTRAVOX_WEBHOOK_SECRET` (comma-separated rotation secrets supported), `ULTRAVOX_BASE_URL` (optional, default `https://api.ultravox.ai/api`)
 - **Auth:** `X-Ultravox-Webhook-Signature` (comma-separated HMAC-SHA256 hex digests) + `X-Ultravox-Webhook-Timestamp` over `raw_body + timestamp` (300s freshness window); raw-body fallback when timestamp header is absent.
+- **Auto-Hydration:** On `call.ended` / `call.billed` without a `transcript`, if `ULTRAVOX_API_KEY` is set, the background task fetches `/calls/{callId}/messages` (with graceful `try/except` fallback on transient API errors).
 - **REST Pull:** `from connectors.ultravox import sync_calls` → `await sync_calls(api_key=None, base_url=None, include_messages=False, max_pages=10)` (`X-API-Key`, `next` cursor with cycle guard, optional `/calls/{callId}/messages` hydration).
 - **Mapping:** `external_id` ← `callId` / `call_id` / `id`; `agent_id` ← `agentId` / `agent_id`; `summary` ← `summary` / `shortSummary`; `recording_url` ← `recordingUrl` / `recording_url`; `duration_seconds` ← `billedDuration` (e.g., `"68s"`) / `duration` / `ended - created`; `started_at`/`ended_at` ← `created`/`joined` & `ended`.
 - **raw_metadata:** `event`, `endReason`, `billedDuration`, `model`, `voice`, `temperature`, `systemPrompt`, `metadata`, `sipDetails`, `medium`.
@@ -182,7 +183,7 @@ Defined in `core/models.py`:
 - **Fixture:** [`fixtures/voiceflow.json`](./fixtures/voiceflow.json)
 
 ### 9. Smallest AI Atoms (`smallest_atoms`)
-- **Webhook:** `POST /webhooks/smallest-atoms`
+- **Webhook:** `POST /webhooks/smallest-atoms` (optional `?agent_name=` query param)
 - **Env Vars:** `SMALLEST_ATOMS_API_KEY` (REST), `SMALLEST_ATOMS_WEBHOOK_SECRET` (webhook), `SMALLEST_ATOMS_BASE_URL` (optional, default `https://atoms-api.smallest.ai/api/v1`)
 - **Auth:** `X-Atoms-Signature` / `X-Smallest-Signature` / `X-Webhook-Signature` (HMAC-SHA256 hex), or fallback `X-Webhook-Secret` / `Authorization: Bearer <secret>`.
 - **REST Pull:** `from connectors.smallest_atoms import sync_calls` → `await sync_calls(api_key=None, base_url=None, limit=50, max_pages=10)`.
@@ -191,8 +192,8 @@ Defined in `core/models.py`:
 - **Fixture:** [`fixtures/smallest_atoms.json`](./fixtures/smallest_atoms.json)
 
 ### 10. Bolna (`bolna`)
-- **Webhook:** `POST /webhooks/bolna`
-- **Env Vars:** `BOLNA_API_KEY` (REST), `BOLNA_WEBHOOK_SECRET` (webhook), `BOLNA_AGENT_ID` (optional agent filter for REST), `BOLNA_BASE_URL` (optional, default `https://api.bolna.ai`)
+- **Webhook:** `POST /webhooks/bolna` (optional `?agent_name=` query param)
+- **Env Vars:** `BOLNA_API_KEY` (REST), `BOLNA_WEBHOOK_SECRET` (webhook), `BOLNA_ALLOW_UNSIGNED` (optional, default `false`; allows unsigned webhooks only when `BOLNA_WEBHOOK_SECRET` is unset), `BOLNA_AGENT_ID` (optional agent filter for REST), `BOLNA_BASE_URL` (optional, default `https://api.bolna.ai`)
 - **Auth:** `X-Bolna-Signature` / `X-Webhook-Signature` (HMAC-SHA256 hex), or fallback `X-Webhook-Secret` / `Authorization: Bearer <secret>`.
 - **REST Pull:** `from connectors.bolna import sync_calls` → `await sync_calls(api_key=None, agent_id=None, base_url=None, page_size=50, max_pages=10)`.
 - **Mapping:** `external_id` ← `id` / `execution_id` / `call_id`; `agent_id` ← `agent_id`; `summary` ← `summary` / `extracted_data.summary` / `call_summary`; `recording_url` ← `telephony_data.recording_url` / `recording_url`; `duration_seconds` ← `conversation_duration` / `telephony_data.duration` / `duration`.
@@ -227,7 +228,7 @@ Defined in `core/models.py`:
 - **Fixture:** [`fixtures/cartesia.json`](./fixtures/cartesia.json)
 
 ### 14. Pipecat (`pipecat`)
-- **Webhook:** `POST /webhooks/pipecat`
+- **Webhooks:** `POST /webhooks/pipecat` (lifecycle/session events) and `POST /webhooks/pipecat/traces` (OpenTelemetry OTLP/HTTP JSON `resourceSpans` ingestion)
 - **Env Vars:** `PIPECAT_API_KEY` (REST), `PIPECAT_WEBHOOK_SECRET` (Svix `whsec_...` or HMAC secret), `PIPECAT_AGENT_NAME` (required for REST), `PIPECAT_BASE_URL` (optional, default `https://api.pipecat.daily.co/v1`)
 - **Auth:** Primary Svix (`svix-id`, `svix-timestamp`, `svix-signature`) or Standard Webhooks (`webhook-id`, `webhook-timestamp`, `webhook-signature`) with 300s past/future window; fallback `X-Pipecat-Signature` / `X-Webhook-Signature` (HMAC-SHA256 hex), `X-Webhook-Secret`, or `Authorization: Bearer <secret>`.
 - **REST Pull:** `from connectors.pipecat import sync_calls` → `await sync_calls(api_key=None, agent_name=None, base_url=None, include_details=False, limit=50, max_pages=10)`. Cursor/page pagination with `seen_cursors` cycle guard and optional `/agents/{agent_name}/sessions/{sessionId}` hydration.

@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 import math
 import re
 from typing import Any, Optional
+from urllib.parse import urlparse
 
 from core.models import StandardCall
 
@@ -153,7 +154,13 @@ def normalize_ultravox_call(raw_payload: dict[str, Any]) -> StandardCall:
     raw_summary = call_obj.get("summary") or call_obj.get("shortSummary")
     summary = raw_summary if isinstance(raw_summary, str) and raw_summary.strip() else None
     raw_rec = call_obj.get("recordingUrl") or call_obj.get("recording_url")
-    recording_url = raw_rec if isinstance(raw_rec, str) and raw_rec.strip() else None
+    recording_url: Optional[str] = None
+    if isinstance(raw_rec, str):
+        s = raw_rec.strip()
+        if s and not any(ord(c) < 32 or ord(c) == 127 for c in s):
+            p = urlparse(s)
+            if p.scheme.lower() in ("http", "https") and bool(p.netloc):
+                recording_url = s
 
     merged_meta_source = dict(call_obj)
     if event_str is not None:

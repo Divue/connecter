@@ -1,6 +1,9 @@
+import base64
 from datetime import datetime, timezone
+import json
 import math
 from typing import Any, Optional
+from urllib.parse import urlparse
 
 from core.models import StandardCall
 
@@ -30,6 +33,7 @@ _STATUS_MAP = {
     "call.hangup": "completed",
     "call.recording.saved": "completed",
     "call.ai_gather.ended": "completed",
+    "call.conversation.ended": "completed",
     "hangup": "completed",
     "completed": "completed",
     "ended": "completed",
@@ -124,16 +128,23 @@ def _extract_summary(payload: dict[str, Any]) -> Optional[str]:
     return None
 
 
+def _safe_url(val: Any) -> Optional[str]:
+    if isinstance(val, str):
+        s = val.strip()
+        if s and not any(ord(c) < 32 or ord(c) == 127 for c in s):
+            p = urlparse(s)
+            if p.scheme.lower() in ("http", "https") and bool(p.netloc):
+                return s
+    return None
+
+
 def _extract_recording_url(payload: dict[str, Any]) -> Optional[str]:
     rec_urls = payload.get("recording_urls")
     if isinstance(rec_urls, dict):
-        url = rec_urls.get("mp3") or rec_urls.get("wav")
-        if isinstance(url, str) and url.strip():
+        url = _safe_url(rec_urls.get("mp3") or rec_urls.get("wav"))
+        if url is not None:
             return url
-    rec_url = payload.get("recording_url")
-    if isinstance(rec_url, str) and rec_url.strip():
-        return rec_url
-    return None
+    return _safe_url(payload.get("recording_url"))
 
 
 def _extract_durations(
@@ -142,6 +153,8 @@ def _extract_durations(
     end_raw: Any,
 ) -> tuple[Optional[float], Optional[int]]:
     sec_val = payload.get("duration_secs")
+    if sec_val is None:
+        sec_val = payload.get("duration_sec")
     if sec_val is None:
         sec_val = payload.get("duration")
 
@@ -223,6 +236,26 @@ def normalize_telnyx_call(raw_data: dict[str, Any]) -> StandardCall:
         for key in _TELNYX_METADATA_KEYS
         if merged_source.get(key) is not None
     }
+
+    client_state = merged_source.get("client_state")
+    if isinstance(client_state, str) and client_state.strip():
+        try:
+            decoded_bytes = base64.b64decode(client_state.strip(), validate=True)
+            decoded_json = json.loads(decoded_bytes.decode("utf-8"))
+            if isinstance(decoded_json, (dict, list)):
+                raw_metadata["decoded_client_state"] = decoded_json
+        except Exception:
+            pass
+
+    messages = payload.get("messages")
+    if isinstance(messages, list):
+        tool_calls = [
+            m["tool_calls"]
+            for m in messages
+            if isinstance(m, dict) and m.get("tool_calls")
+        ]
+        if tool_calls:
+            raw_metadata["tool_calls"] = tool_calls
 
     return StandardCall(
         external_id=external_id,

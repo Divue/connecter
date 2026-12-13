@@ -21,7 +21,7 @@ For full route, auth, schema, and mapping details, see [CONNECTOR_REFERENCE.md](
 | **AgentPhone** | `POST /webhooks/agentphone` | HMAC-SHA256 (`X-AgentPhone-Signature`) / Bearer | `GET /v1/calls` |
 | **Botpress** | `POST /webhooks/botpress` | HMAC-SHA256 (`X-Botpress-Signature`) / Bearer | `GET /v1/chat/conversations` + `/messages` |
 | **Cartesia** | `POST /webhooks/cartesia` | HMAC-SHA256 (`X-Cartesia-Signature`) / API Key | `GET /agents/calls` |
-| **Pipecat** | `POST /webhooks/pipecat` | Svix / Standard Webhooks (`whsec_`) / HMAC / Bearer | `GET /agents/{agentName}/sessions` |
+| **Pipecat** | `POST /webhooks/pipecat`, `/webhooks/pipecat/traces` | Svix / Standard Webhooks (`whsec_`) / HMAC / Bearer | `GET /agents/{agentName}/sessions` |
 
 Unified inspection endpoint: `GET /calls`
 

@@ -16,7 +16,8 @@ def verify_bolna_signature(
         secret if secret is not None else os.getenv("BOLNA_WEBHOOK_SECRET", "")
     ).strip()
     if not webhook_secret:
-        return False
+        allow_unsigned = os.getenv("BOLNA_ALLOW_UNSIGNED", "").strip().lower() == "true"
+        return allow_unsigned
 
     if signature is not None:
         clean_sig = signature.strip()

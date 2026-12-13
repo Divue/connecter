@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 import math
 from typing import Any, Optional
+from urllib.parse import urlparse
 
 from core.models import StandardCall
 
@@ -110,17 +111,27 @@ def _extract_summary(data_obj: dict[str, Any]) -> Optional[str]:
     return None
 
 
+def _safe_url(val: Any) -> Optional[str]:
+    if isinstance(val, str):
+        s = val.strip()
+        if s and not any(ord(c) < 32 or ord(c) == 127 for c in s):
+            p = urlparse(s)
+            if p.scheme.lower() in ("http", "https") and bool(p.netloc):
+                return s
+    return None
+
+
 def _extract_recording_url(data_obj: dict[str, Any]) -> Optional[str]:
     for key in ("recordingUrl", "recording_url"):
-        val = data_obj.get(key)
-        if isinstance(val, str) and val.strip():
-            return val
+        u = _safe_url(data_obj.get(key))
+        if u is not None:
+            return u
     meta = data_obj.get("metadata")
     if isinstance(meta, dict):
         for key in ("recordingUrl", "recording_url"):
-            val = meta.get(key)
-            if isinstance(val, str) and val.strip():
-                return val
+            u = _safe_url(meta.get(key))
+            if u is not None:
+                return u
     return None
 
 

@@ -1,5 +1,6 @@
 import math
 from typing import Any, Optional
+from urllib.parse import urlparse
 
 from core.models import StandardCall
 
@@ -14,6 +15,12 @@ _BOLNA_METADATA_KEYS = (
     "provider",
     "hangup_by",
     "hangup_reason",
+    "termination_reason",
+    "smart_status",
+    "node_extracted_data",
+    "time_to_first_audio",
+    "interruption_stats",
+    "tool_call_logs",
 )
 
 _IN_PROGRESS_STATUSES = {"initiated", "ringing", "in-progress", "in_progress", "queued"}
@@ -56,16 +63,23 @@ def _extract_summary(raw_call: dict[str, Any]) -> Optional[str]:
     return None
 
 
+def _safe_url(val: Any) -> Optional[str]:
+    if isinstance(val, str):
+        s = val.strip()
+        if s and not any(ord(c) < 32 or ord(c) == 127 for c in s):
+            p = urlparse(s)
+            if p.scheme.lower() in ("http", "https") and bool(p.netloc):
+                return s
+    return None
+
+
 def _extract_recording_url(raw_call: dict[str, Any]) -> Optional[str]:
     telephony = raw_call.get("telephony_data")
     if isinstance(telephony, dict):
-        rec = telephony.get("recording_url")
-        if isinstance(rec, str) and rec.strip():
-            return rec
-    rec_top = raw_call.get("recording_url")
-    if isinstance(rec_top, str) and rec_top.strip():
-        return rec_top
-    return None
+        u = _safe_url(telephony.get("recording_url"))
+        if u is not None:
+            return u
+    return _safe_url(raw_call.get("recording_url"))
 
 
 def _extract_durations(raw_call: dict[str, Any]) -> tuple[Optional[float], Optional[int]]:
@@ -89,6 +103,10 @@ def _extract_status(raw_call: dict[str, Any]) -> str:
         cleaned = raw_status.strip().lower()
         if cleaned in _IN_PROGRESS_STATUSES:
             return "in_progress"
+        if cleaned == "error":
+            return "failed"
+        if cleaned == "stopped":
+            return "completed"
         return cleaned
     return "unknown"
 
@@ -105,7 +123,11 @@ def normalize_bolna_call(raw_call: dict[str, Any]) -> StandardCall:
     agent_id = str(raw_agent) if raw_agent is not None else None
 
     duration_seconds, duration_ms = _extract_durations(raw_call)
-    started_at = raw_call.get("created_at") or raw_call.get("initiated_at")
+    started_at = (
+        raw_call.get("initiated_at")
+        or raw_call.get("created_at")
+        or raw_call.get("created_at_str")
+    )
     ended_at = raw_call.get("updated_at") or raw_call.get("ended_at")
 
     raw_metadata = {

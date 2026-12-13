@@ -1,7 +1,7 @@
 import json
-from typing import Any
+from typing import Any, Optional
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request, Response
 
 from connectors.bolna.normalizer import normalize_bolna_call
 from connectors.bolna.security import verify_bolna_signature
@@ -32,6 +32,7 @@ def _derive_event_type(payload: dict[str, Any], call: StandardCall) -> str:
 async def handle_bolna_webhook(
     request: Request,
     background_tasks: BackgroundTasks,
+    agent_name: Optional[str] = Query(default=None),
 ) -> Response:
     """Handle incoming Bolna execution webhook events."""
     # 1. Read exact raw request bytes before parsing JSON
@@ -61,6 +62,11 @@ async def handle_bolna_webhook(
         raise HTTPException(status_code=400, detail="Invalid JSON payload")
 
     normalized_call = normalize_bolna_call(payload)
+    if agent_name and agent_name.strip():
+        clean_agent = agent_name.strip()
+        normalized_call.raw_metadata["agent_name"] = clean_agent
+        if not normalized_call.agent_id:
+            normalized_call.agent_id = clean_agent
     event_type = _derive_event_type(payload, normalized_call)
 
     # 4. Enqueue deduplication + non-destructive DB upsert into BackgroundTasks

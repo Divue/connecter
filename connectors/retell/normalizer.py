@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 import math
 from typing import Any, Optional
+from urllib.parse import urlparse
 
 from core.models import StandardCall
 
@@ -13,11 +14,57 @@ _RETELL_METADATA_KEYS = (
     "from_number",
     "to_number",
     "direction",
+    "agent_name",
+    "transcript_with_tool_calls",
+    "call_cost",
 )
+
+
+def _opt_url(val: Any) -> Optional[str]:
+    if isinstance(val, str):
+        s = val.strip()
+        if not s or any(ord(c) < 32 or ord(c) == 127 for c in s):
+            return None
+        parsed = urlparse(s)
+        if parsed.scheme.lower() in ("http", "https") and bool(parsed.netloc):
+            return s
+    return None
 
 
 def _opt_str(val: Any) -> Optional[str]:
     return val if isinstance(val, str) and val.strip() else None
+
+
+def _strip_access_token(obj: Any) -> Any:
+    if isinstance(obj, dict):
+        return {
+            k: _strip_access_token(v)
+            for k, v in obj.items()
+            if k.lower() != "access_token"
+        }
+    if isinstance(obj, list):
+        return [_strip_access_token(item) for item in obj]
+    return obj
+
+
+def _extract_retell_transcript(raw_call: dict[str, Any]) -> Optional[str]:
+    direct = _opt_str(raw_call.get("transcript"))
+    if direct is not None:
+        return direct
+    t_obj = raw_call.get("transcript_object")
+    if isinstance(t_obj, list) and t_obj:
+        lines: list[str] = []
+        for turn in t_obj:
+            if not isinstance(turn, dict):
+                continue
+            content = turn.get("content") or turn.get("text")
+            if not isinstance(content, str) or not content.strip():
+                continue
+            role = turn.get("role") or "unknown"
+            lines.append(f"{role}: {content}")
+        if lines:
+            return "\n".join(lines)
+    return None
 
 
 def _ms_to_iso(val: Any) -> Optional[str]:
@@ -63,10 +110,23 @@ def normalize_retell_call(raw_call: dict[str, Any]) -> StandardCall:
     )
 
     raw_metadata = {
-        k: raw_call.get(k)
+        k: _strip_access_token(raw_call.get(k))
         for k in _RETELL_METADATA_KEYS
         if raw_call.get(k) is not None
     }
+    raw_metadata.pop("access_token", None)
+
+    call_cost = raw_call.get("call_cost")
+    if isinstance(call_cost, dict):
+        combined = call_cost.get("combined_cost")
+        if isinstance(combined, (int, float)) and not isinstance(combined, bool) and math.isfinite(float(combined)):
+            raw_metadata["total_cost_usd"] = round(float(combined) / 100.0, 6)
+
+    meta = raw_call.get("metadata") if isinstance(raw_call.get("metadata"), dict) else {}
+    dyn = raw_call.get("retell_llm_dynamic_variables") if isinstance(raw_call.get("retell_llm_dynamic_variables"), dict) else {}
+    user_id = meta.get("user_id") or dyn.get("user_id")
+    if user_id is not None:
+        raw_metadata["user_id"] = user_id
 
     raw_agent = raw_call.get("agent_id")
     agent_id = str(raw_agent) if isinstance(raw_agent, (str, int)) and not isinstance(raw_agent, bool) else None
@@ -77,9 +137,9 @@ def normalize_retell_call(raw_call: dict[str, Any]) -> StandardCall:
         external_id=str(raw_call.get("call_id") or ""),
         platform="retell",
         agent_id=agent_id,
-        transcript=_opt_str(raw_call.get("transcript")),
+        transcript=_extract_retell_transcript(raw_call),
         summary=summary,
-        recording_url=_opt_str(raw_call.get("recording_url")),
+        recording_url=_opt_url(raw_call.get("recording_url")),
         duration_ms=duration_ms_int,
         duration_seconds=duration_seconds,
         status=status,

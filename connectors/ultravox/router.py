@@ -1,7 +1,9 @@
 import json
+import os
 from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
+import httpx
 
 from connectors.ultravox.normalizer import normalize_ultravox_call
 from connectors.ultravox.security import verify_ultravox_signature
@@ -10,13 +12,56 @@ from core.models import StandardCall
 
 router = APIRouter()
 
+DEFAULT_ULTRAVOX_BASE_URL = "https://api.ultravox.ai/api"
 
-def process_ultravox_webhook_event(event_type: str, call: StandardCall) -> None:
-    """Deduplicate and persist a normalized Ultravox call in the background."""
+
+async def process_ultravox_webhook_event(event_type: str, call: StandardCall) -> None:
+    """Deduplicate, optionally hydrate transcript messages, and persist Ultravox call."""
     if not call.external_id:
         return
     if not record_webhook_event(event_type, call.external_id, platform="ultravox"):
         return
+
+    api_key = os.getenv("ULTRAVOX_API_KEY", "").strip()
+    if (
+        event_type in ("call.ended", "call.billed")
+        and not call.transcript
+        and api_key
+    ):
+        base_url = os.getenv(
+            "ULTRAVOX_BASE_URL", DEFAULT_ULTRAVOX_BASE_URL
+        ).rstrip("/")
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.get(
+                    f"{base_url}/calls/{call.external_id}/messages",
+                    headers={"X-API-Key": api_key},
+                )
+                resp.raise_for_status()
+                msg_data = resp.json()
+                items = (
+                    msg_data.get("results", [])
+                    if isinstance(msg_data, dict)
+                    else (msg_data if isinstance(msg_data, list) else [])
+                )
+                lines: list[str] = []
+                tool_calls: list[dict[str, Any]] = []
+                for msg in items:
+                    if not isinstance(msg, dict):
+                        continue
+                    role = str(msg.get("role") or msg.get("speaker") or "unknown")
+                    if "tool" in role.lower() or msg.get("toolName") or msg.get("invocationId"):
+                        tool_calls.append(msg)
+                    text = msg.get("text") or msg.get("content")
+                    if isinstance(text, str) and text.strip():
+                        lines.append(f"{role}: {text}")
+                if lines:
+                    call.transcript = "\n".join(lines)
+                if tool_calls:
+                    call.raw_metadata["tool_calls"] = tool_calls
+        except Exception:
+            pass
+
     upsert_call(call)
 
 
@@ -57,7 +102,7 @@ async def handle_ultravox_webhook(
     normalized_call = normalize_ultravox_call(payload)
     event_type = _derive_event_type(payload, normalized_call)
 
-    # 4. Enqueue deduplication + non-destructive DB upsert into BackgroundTasks
+    # 4. Enqueue deduplication + hydration + non-destructive DB upsert into BackgroundTasks
     background_tasks.add_task(
         process_ultravox_webhook_event, event_type, normalized_call
     )

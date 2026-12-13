@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 import math
 from typing import Any, Optional
+from urllib.parse import urlparse
 
 from core.models import StandardCall
 
@@ -132,7 +133,13 @@ def normalize_synthflow_call(raw_call: dict[str, Any]) -> StandardCall:
     }
 
     raw_rec = raw_call.get("recording_url")
-    recording_url = raw_rec if isinstance(raw_rec, str) and raw_rec.strip() else None
+    recording_url: Optional[str] = None
+    if isinstance(raw_rec, str):
+        s = raw_rec.strip()
+        if s and not any(ord(c) < 32 or ord(c) == 127 for c in s):
+            p = urlparse(s)
+            if p.scheme.lower() in ("http", "https") and bool(p.netloc):
+                recording_url = s
 
     return StandardCall(
         external_id=external_id,

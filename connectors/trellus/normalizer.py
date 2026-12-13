@@ -1,6 +1,8 @@
 from datetime import datetime, timezone
 import math
+import re
 from typing import Any, Optional
+from urllib.parse import urlparse
 
 from core.models import StandardCall
 
@@ -17,6 +19,10 @@ _TRELLUS_METADATA_KEYS = (
     "scorecard",
     "crm_sync_status",
     "metadata",
+    "contact_name",
+    "target_number",
+    "purpose",
+    "rep",
 )
 
 _STATUS_MAP = {
@@ -45,10 +51,20 @@ def _unwrap_payload(raw_payload: dict[str, Any]) -> tuple[dict[str, Any], Option
     return raw_payload, event_str
 
 
+_SPEAKER_TS_RE = re.compile(
+    r"^(Rep|Contact|Prospect)\s*\(\d+(?:\.\d+)?\s*-\s*\d+(?:\.\d+)?\)\s*:\s*",
+    re.MULTILINE,
+)
+
+
+def _clean_speaker_timestamps(text: str) -> str:
+    return _SPEAKER_TS_RE.sub(r"\1: ", text)
+
+
 def _extract_transcript(call_obj: dict[str, Any]) -> Optional[str]:
     transcript = call_obj.get("transcript")
     if isinstance(transcript, str) and transcript.strip():
-        return transcript
+        return _clean_speaker_timestamps(transcript)
 
     for key in ("utterances", "transcript_segments", "messages"):
         items = call_obj.get(key)
@@ -156,8 +172,10 @@ def normalize_trellus_call(raw_payload: dict[str, Any]) -> StandardCall:
     call_obj, event_name = _unwrap_payload(raw_payload)
 
     external_id = str(
-        call_obj.get("call_id")
-        or call_obj.get("session_id")
+        call_obj.get("session_id")
+        or call_obj.get("unique_id")
+        or call_obj.get("custom_id")
+        or call_obj.get("call_id")
         or call_obj.get("id")
         or ""
     )
@@ -184,7 +202,13 @@ def normalize_trellus_call(raw_payload: dict[str, Any]) -> StandardCall:
     }
 
     raw_rec = call_obj.get("recording_url") or call_obj.get("audio_url")
-    recording_url = raw_rec if isinstance(raw_rec, str) and raw_rec.strip() else None
+    recording_url: Optional[str] = None
+    if isinstance(raw_rec, str):
+        s = raw_rec.strip()
+        if s and not any(ord(c) < 32 or ord(c) == 127 for c in s):
+            p = urlparse(s)
+            if p.scheme.lower() in ("http", "https") and bool(p.netloc):
+                recording_url = s
 
     return StandardCall(
         external_id=external_id,

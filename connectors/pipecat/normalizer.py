@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 import math
 from typing import Any, Optional
+from urllib.parse import urlparse
 
 from core.models import StandardCall
 
@@ -151,7 +152,11 @@ def _extract_recording_url(inner: dict[str, Any], top: dict[str, Any]) -> Option
         for key in ("recording_url", "recordingUrl", "audio_url"):
             val = _opt_str(src.get(key))
             if val is not None:
-                return val
+                s = val.strip()
+                if not any(ord(c) < 32 or ord(c) == 127 for c in s):
+                    p = urlparse(s)
+                    if p.scheme.lower() in ("http", "https") and bool(p.netloc):
+                        return s
     return None
 
 
@@ -278,3 +283,203 @@ def normalize_pipecat_call(
         ended_at=_format_timestamp(end_raw),
         raw_metadata=raw_metadata,
     )
+
+
+def _otlp_attr_value(val_obj: Any) -> Any:
+    if not isinstance(val_obj, dict):
+        return val_obj
+    for key in ("stringValue", "boolValue", "intValue", "doubleValue"):
+        if key in val_obj:
+            val = val_obj[key]
+            if key == "intValue" and isinstance(val, str) and val.lstrip("-").isdigit():
+                return int(val)
+            return val
+    if "arrayValue" in val_obj and isinstance(val_obj["arrayValue"], dict):
+        return [
+            _otlp_attr_value(v)
+            for v in (val_obj["arrayValue"].get("values") or [])
+        ]
+    return val_obj
+
+
+def _otlp_attrs_to_dict(attrs: Any) -> dict[str, Any]:
+    if not isinstance(attrs, list):
+        return {}
+    result: dict[str, Any] = {}
+    for item in attrs:
+        if isinstance(item, dict) and isinstance(item.get("key"), str):
+            result[item["key"]] = _otlp_attr_value(item.get("value"))
+    return result
+
+
+def _is_pipecat_relevant_span(span_name: str, attrs: dict[str, Any]) -> bool:
+    if any(
+        k in attrs
+        for k in (
+            "conversation_id",
+            "conversation.id",
+            "pipecat.conversation_id",
+            "session.id",
+            "sessionId",
+            "enduser.id",
+            "metrics.ttfb",
+            "gen_ai.system",
+            "gen_ai.usage.input_tokens",
+            "gen_ai.usage.output_tokens",
+            "llm.messages",
+        )
+    ):
+        return True
+    if any(k.startswith(("pipecat.", "gen_ai.", "llm.", "turn.")) for k in attrs):
+        return True
+    lowered = span_name.lower()
+    return any(tok in lowered for tok in ("conversation", "turn", "llm", "tts", "stt", "pipecat"))
+
+
+def normalize_pipecat_otlp_traces(payload: dict[str, Any]) -> list[StandardCall]:
+    """Parse OpenTelemetry OTLP/HTTP JSON resourceSpans into StandardCall objects."""
+    resource_spans = payload.get("resourceSpans")
+    if not isinstance(resource_spans, list):
+        return []
+
+    grouped: dict[str, dict[str, Any]] = {}
+
+    for rs in resource_spans:
+        if not isinstance(rs, dict):
+            continue
+        res_obj = rs.get("resource") if isinstance(rs.get("resource"), dict) else {}
+        res_attrs = _otlp_attrs_to_dict(res_obj.get("attributes"))
+
+        scope_spans = rs.get("scopeSpans")
+        if not isinstance(scope_spans, list):
+            continue
+
+        for ss in scope_spans:
+            if not isinstance(ss, dict):
+                continue
+            spans = ss.get("spans")
+            if not isinstance(spans, list):
+                continue
+
+            for span in spans:
+                if not isinstance(span, dict):
+                    continue
+                span_attrs = _otlp_attrs_to_dict(span.get("attributes"))
+                span_name = str(span.get("name") or "")
+                conv_id = (
+                    span_attrs.get("conversation_id")
+                    or span_attrs.get("conversation.id")
+                    or span_attrs.get("pipecat.conversation_id")
+                    or span_attrs.get("session.id")
+                    or span_attrs.get("sessionId")
+                )
+                trace_id = span.get("traceId")
+
+                if conv_id:
+                    group_key = str(conv_id).strip()
+                elif trace_id and _is_pipecat_relevant_span(span_name, span_attrs):
+                    group_key = str(trace_id).strip()
+                else:
+                    continue
+
+                if not group_key:
+                    continue
+
+                grp = grouped.setdefault(
+                    group_key,
+                    {
+                        "external_id": group_key,
+                        "agent_id": (
+                            span_attrs.get("agent_name")
+                            or res_attrs.get("agent_name")
+                            or res_attrs.get("service.name")
+                            or span_attrs.get("serviceId")
+                        ),
+                        "start_ns": [],
+                        "end_ns": [],
+                        "transcript_lines": [],
+                        "has_error": False,
+                        "raw_metadata": {},
+                    },
+                )
+
+                for ns_key, bucket in (
+                    ("startTimeUnixNano", "start_ns"),
+                    ("endTimeUnixNano", "end_ns"),
+                ):
+                    ns_val = span.get(ns_key)
+                    if ns_val is not None and not isinstance(ns_val, bool):
+                        try:
+                            f_ns = float(ns_val)
+                            if math.isfinite(f_ns) and f_ns > 0:
+                                grp[bucket].append(f_ns)
+                        except (TypeError, ValueError, OverflowError):
+                            pass
+
+                status_obj = span.get("status")
+                if isinstance(status_obj, dict) and status_obj.get("code") == 2:
+                    grp["has_error"] = True
+
+                # Extract LLM / turn messages
+                for k_in in ("gen_ai.prompt", "input.value", "llm.input"):
+                    if isinstance(span_attrs.get(k_in), str) and span_attrs[k_in].strip():
+                        grp["transcript_lines"].append(f"user: {span_attrs[k_in].strip()}")
+                for k_out in ("gen_ai.completion", "output.value", "llm.output"):
+                    if isinstance(span_attrs.get(k_out), str) and span_attrs[k_out].strip():
+                        grp["transcript_lines"].append(f"assistant: {span_attrs[k_out].strip()}")
+
+                for idx in range(10):
+                    p_content = span_attrs.get(f"gen_ai.prompt.{idx}.content")
+                    if isinstance(p_content, str) and p_content.strip():
+                        p_role = span_attrs.get(f"gen_ai.prompt.{idx}.role") or "user"
+                        grp["transcript_lines"].append(f"{p_role}: {p_content.strip()}")
+                    c_content = span_attrs.get(f"gen_ai.completion.{idx}.content")
+                    if isinstance(c_content, str) and c_content.strip():
+                        c_role = span_attrs.get(f"gen_ai.completion.{idx}.role") or "assistant"
+                        grp["transcript_lines"].append(f"{c_role}: {c_content.strip()}")
+
+                # Collect metrics & enduser metadata
+                for meta_key in (
+                    "enduser.id",
+                    "metrics.ttfb",
+                    "gen_ai.usage.input_tokens",
+                    "gen_ai.usage.output_tokens",
+                    "llm.token_count.prompt",
+                    "llm.token_count.completion",
+                    "tool_calls",
+                ):
+                    if span_attrs.get(meta_key) is not None:
+                        grp["raw_metadata"][meta_key] = span_attrs[meta_key]
+                if trace_id:
+                    grp["raw_metadata"].setdefault("trace_id", trace_id)
+
+    calls: list[StandardCall] = []
+    for grp in grouped.values():
+        start_s = min(grp["start_ns"]) / 1e9 if grp["start_ns"] else None
+        end_s = max(grp["end_ns"]) / 1e9 if grp["end_ns"] else None
+        duration_seconds: Optional[float] = None
+        duration_ms: Optional[int] = None
+        if start_s is not None and end_s is not None and end_s >= start_s:
+            diff = end_s - start_s
+            duration_seconds = round(diff, 3)
+            duration_ms = int(round(diff * 1000))
+
+        agent_raw = grp["agent_id"]
+        agent_id = str(agent_raw).strip() if agent_raw is not None and str(agent_raw).strip() else None
+
+        calls.append(
+            StandardCall(
+                external_id=grp["external_id"],
+                platform="pipecat",
+                agent_id=agent_id,
+                transcript="\n".join(grp["transcript_lines"]) if grp["transcript_lines"] else None,
+                duration_ms=duration_ms,
+                duration_seconds=duration_seconds,
+                status="failed" if grp["has_error"] else "completed",
+                started_at=_format_timestamp(start_s),
+                ended_at=_format_timestamp(end_s),
+                raw_metadata=grp["raw_metadata"],
+            )
+        )
+
+    return calls
