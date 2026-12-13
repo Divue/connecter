@@ -1,0 +1,54 @@
+{
+  "events": [
+    {
+      "event": "workflow_run.started",
+      "event_id": "dg_evt_start_001",
+      "workflow_run_id": "dograh_run_prod_6410",
+      "workflow_id": "wf_dograh_support_01",
+      "workflow_name": "Inbound Support Triage",
+      "workflow_run_name": "Support Call #6410",
+      "mode": "voice",
+      "status": "running",
+      "started_at": "2026-12-10T10:00:00Z",
+      "call_type": "inbound",
+      "from_number": "+14155550191",
+      "to_number": "+18005550100",
+      "initial_context": {
+        "customer_tier": "enterprise",
+        "region": "us-west"
+      }
+    },
+    {
+      "event": "workflow_run.completed",
+      "event_id": "dg_evt_end_002",
+      "workflow_run_id": "dograh_run_prod_6410",
+      "workflow_id": "wf_dograh_support_01",
+      "workflow_name": "Inbound Support Triage",
+      "status": "completed",
+      "started_at": "2026-12-10T10:00:00Z",
+      "ended_at": "2026-12-10T10:01:12Z",
+      "recording_url": "https://cdn.dograh.com/recordings/dograh_run_prod_6410.mp3",
+      "transcript_url": "https://cdn.dograh.com/transcripts/dograh_run_prod_6410.json",
+      "summary": "Verified enterprise account and scheduled priority callback for billing inquiry.",
+      "messages": [
+        {"role": "assistant", "content": "Hello! Thanks for calling Support. How can I help today?"},
+        {"role": "user", "content": "Hi, I need to check on our enterprise invoice for December."},
+        {"role": "assistant", "content": "I have verified your account and scheduled a priority billing callback."}
+      ],
+      "gathered_context": {
+        "invoice_month": "December",
+        "verified": true,
+        "callback_scheduled": true
+      },
+      "cost_info": {
+        "call_duration_seconds": 72.0,
+        "total_cost_usd": 0.048
+      },
+      "usage_info": {
+        "llm_tokens": 512,
+        "tts_characters": 184
+      },
+      "disconnection_reason": "user_hangup"
+    }
+  ]
+}

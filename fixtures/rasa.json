@@ -1,0 +1,48 @@
+{
+  "events": [
+    {
+      "event": "session_started",
+      "sender_id": "rasa_sender_prod_9201",
+      "agent_name": "Rasa Order Assistant",
+      "user_id": "user_rasa_441",
+      "input_channel": "voice",
+      "timestamp": 1765380000.0
+    },
+    {
+      "event": "user",
+      "sender_id": "rasa_sender_prod_9201",
+      "text": "Hi, can you check the status of my order #RS-5510?",
+      "timestamp": 1765380004.5,
+      "input_channel": "voice",
+      "parse_data": {
+        "intent": {
+          "name": "check_order_status",
+          "confidence": 0.97
+        }
+      }
+    },
+    {
+      "event": "tool_call",
+      "sender_id": "rasa_sender_prod_9201",
+      "name": "lookup_order_status",
+      "error": false,
+      "latency_ms": 145,
+      "input": {"order_id": "RS-5510"},
+      "output": {"status": "shipped", "eta": "tomorrow"},
+      "timestamp": 1765380005.0
+    },
+    {
+      "event": "bot",
+      "sender_id": "rasa_sender_prod_9201",
+      "text": "Order RS-5510 has shipped and is scheduled to arrive tomorrow!",
+      "timestamp": 1765380006.2
+    },
+    {
+      "event": "session_ended",
+      "sender_id": "rasa_sender_prod_9201",
+      "timestamp": 1765380048.0,
+      "summary": "User checked order RS-5510 status; lookup_order_status confirmed shipment arriving tomorrow.",
+      "recording_url": "https://cdn.rasa.com/recordings/rasa_sender_prod_9201.wav"
+    }
+  ]
+}

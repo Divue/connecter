@@ -9,7 +9,7 @@ from typing import Any
 from core.models import StandardCall
 
 DB_PATH = Path(os.getenv("DATABASE_PATH", str(Path(__file__).resolve().parent.parent / "calls.db")))
-_DB_WRITE_LOCK = threading.Lock()
+_DB_WRITE_LOCK = threading.RLock()
 
 
 def _sanitize_json_value(obj: Any) -> Any:

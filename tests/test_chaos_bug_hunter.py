@@ -56,6 +56,8 @@ def _chaos_env(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("CARTESIA_WEBHOOK_SECRET", _HMAC_SECRET)
     monkeypatch.setenv("PIPECAT_WEBHOOK_SECRET", _SVIX_SECRET)
     monkeypatch.setenv("DEEPGRAM_WEBHOOK_SECRET", _HMAC_SECRET)
+    monkeypatch.setenv("RASA_WEBHOOK_SECRET", _HMAC_SECRET)
+    monkeypatch.setenv("DOGRAH_WEBHOOK_SECRET", _HMAC_SECRET)
 
 
 # 1. Nested Type Confusion (All 14 endpoints)

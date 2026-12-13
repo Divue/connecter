@@ -1,6 +1,6 @@
 # Voice AI Connectors — Integration Reference
 
-Comprehensive developer reference for all **15 Voice AI connectors** in this repository (`retell`, `bland`, `synthflow`, `sarvam`, `telnyx`, `trellus`, `ultravox`, `voiceflow`, `smallest_atoms`, `bolna`, `agentphone`, `botpress`, `cartesia`, `pipecat`, `deepgram`).
+Comprehensive developer reference for all **17 Voice AI connectors** in this repository (`retell`, `bland`, `synthflow`, `sarvam`, `telnyx`, `trellus`, `ultravox`, `voiceflow`, `smallest_atoms`, `bolna`, `agentphone`, `botpress`, `cartesia`, `pipecat`, `deepgram`, `rasa`, `dograh`).
 
 ---
 
@@ -60,7 +60,7 @@ asyncio.run(backfill())
 
 ---
 
-## 2. Master Cheat Sheet Table (All 15 Connectors)
+## 2. Master Cheat Sheet Table (All 17 Connectors)
 
 | Platform | Webhook Route | Env Variables | Accepted Auth / Signature Headers | REST Pull Endpoint |
 | :--- | :--- | :--- | :--- | :--- |
@@ -79,6 +79,8 @@ asyncio.run(backfill())
 | `cartesia` | `POST /webhooks/cartesia` | `CARTESIA_API_KEY`, `CARTESIA_WEBHOOK_SECRET`, `CARTESIA_BASE_URL` | `x-webhook-secret` / `webhook-id`+`webhook-timestamp`+`webhook-signature` (Standard Webhooks) / `X-Cartesia-Signature`, `X-Webhook-Signature` / `X-API-Key` / `Authorization: Bearer` | `GET {CARTESIA_BASE_URL}/agents/calls` |
 | `pipecat` | `POST /webhooks/pipecat`, `POST /webhooks/pipecat/traces` | `PIPECAT_API_KEY`, `PIPECAT_WEBHOOK_SECRET`, `PIPECAT_AGENT_NAME`, `PIPECAT_BASE_URL` | `svix-id`+`svix-timestamp`+`svix-signature` / `webhook-id`+`webhook-timestamp`+`webhook-signature` (Svix `whsec_`) / `X-Pipecat-Signature`, `X-Webhook-Signature`, `X-Webhook-Secret`, `Authorization: Bearer` | `GET {PIPECAT_BASE_URL}/agents/{PIPECAT_AGENT_NAME}/sessions` |
 | `deepgram` | `POST /webhooks/deepgram`, `PUT /webhooks/deepgram` (optional `?agent_name=`) | `DEEPGRAM_API_KEY`, `DEEPGRAM_PROJECT_ID`, `DEEPGRAM_API_KEY_ID`, `DEEPGRAM_CALLBACK_USERNAME`, `DEEPGRAM_CALLBACK_PASSWORD`, `DEEPGRAM_WEBHOOK_SECRET`, `DEEPGRAM_BASE_URL` | `Authorization: Basic` (+ optional `dg-token`) / `X-Deepgram-Signature`, `X-Webhook-Signature`, `X-Webhook-Secret`, `Authorization: Bearer` | `GET {DEEPGRAM_BASE_URL}/projects/{DEEPGRAM_PROJECT_ID}/requests` |
+| `rasa` | `POST /webhooks/rasa` (optional `?agent_name=`, `?token=`) | `RASA_API_TOKEN`, `RASA_WEBHOOK_SECRET`, `RASA_USER_ID`, `RASA_CONVERSATION_IDS`, `RASA_BASE_URL` | `X-Rasa-Signature`, `X-Webhook-Signature` (HMAC) / `X-Webhook-Secret`, `X-Rasa-Token`, `Authorization: Bearer`, `?token=` | `GET {RASA_BASE_URL}/conversations/{cid}/tracker` or `/users/{user_id}/trackers` |
+| `dograh` | `POST /webhooks/dograh` (optional `?agent_name=`) | `DOGRAH_API_KEY`, `DOGRAH_WEBHOOK_SECRET`, `DOGRAH_WORKFLOW_ID`, `DOGRAH_FETCH_TRANSCRIPT_URL`, `DOGRAH_BASE_URL` | `X-Dograh-Signature`, `X-Webhook-Signature` (HMAC) / `X-Webhook-Secret`, `X-API-Key`, `Authorization: Bearer` | `GET {DOGRAH_BASE_URL}/workflow/{workflow_id}/runs` or `/workflow/runs` |
 
 ---
 
@@ -246,11 +248,29 @@ Defined in `core/models.py`:
 - **raw_metadata:** `tool_calls`, `agent_thinking`, `latency_reports`, `errors`, `agent_name`, `extra`, `models`, `model_info`, `channels`, `sha256`, `tags`, `sentiments`, `topics`, `intents`, `path`, `method`, `code`, `accessor`, `api_key_id`, `deployment`, `callback`, `usd`, `response_details`, `metadata`.
 - **Fixture:** [`fixtures/deepgram.json`](./fixtures/deepgram.json)
 
+### 16. Rasa (`rasa`)
+- **Webhook:** `POST /webhooks/rasa` (optional `?agent_name=` and `?token=` query params)
+- **Env Vars:** `RASA_API_TOKEN` (REST Bearer/`?token=`), `RASA_WEBHOOK_SECRET` (webhook), `RASA_USER_ID` (REST user tracker list), `RASA_CONVERSATION_IDS` (comma-separated conversation IDs for REST), `RASA_BASE_URL` (optional, default `http://localhost:5005`)
+- **Auth:** `X-Rasa-Signature` / `X-Webhook-Signature` (HMAC-SHA256 hex, optional `sha256=`), `X-Webhook-Secret`, `X-Rasa-Token`, `Authorization: Bearer <secret>`, or `?token=<secret>`.
+- **REST Pull:** `from connectors.rasa import sync_calls` → `await sync_calls(api_token=None, base_url=None, conversation_ids=None, user_id=None, include_events="ALL", max_pages=10)`. Supports `/conversations/{cid}/tracker` and paginated `/users/{user_id}/trackers` with `seen_ids` cycle guard.
+- **Mapping:** Supports Rasa Pro / Mantle single event broker payloads (with atomic incremental transcript & `tool_calls` accumulation + duration calculation), full tracker `events` snapshots (computing `turn_latencies_ms` from `user` → `bot` timestamps), and Agnost/Mantle turn summaries.
+- **raw_metadata:** `user_id`, `current_session_id`, `input_channel`, `slots`, `latest_message`, `paused`, `followup_action`, `tool_calls`, `turn_latencies_ms`, `actions`, `metadata`, `agent_name`, `intent`.
+- **Fixture:** [`fixtures/rasa.json`](./fixtures/rasa.json)
+
+### 17. Dograh (`dograh`)
+- **Webhook:** `POST /webhooks/dograh` (optional `?agent_name=` query param)
+- **Env Vars:** `DOGRAH_API_KEY` (REST Bearer + `X-API-Key`), `DOGRAH_WEBHOOK_SECRET` (webhook), `DOGRAH_WORKFLOW_ID` (optional workflow ID filter for REST), `DOGRAH_FETCH_TRANSCRIPT_URL` (`true`/`false`, default `false` — enables fetching `transcript_url` when `transcript` is empty), `DOGRAH_BASE_URL` (optional, default `https://app.dograh.com/api/v1`)
+- **Auth:** `X-Dograh-Signature` / `X-Webhook-Signature` (HMAC-SHA256 hex, optional `sha256=`), `X-Webhook-Secret`, `X-API-Key`, or `Authorization: Bearer <secret>`.
+- **REST Pull:** `from connectors.dograh import sync_calls` → `await sync_calls(api_key=None, workflow_id=None, base_url=None, limit=50, max_pages=10)`. Calls `GET /workflow/{workflow_id}/runs` (or `GET /workflow/runs`) with `page`/`limit`/`cursor` pagination and `seen_ids` + `seen_cursors` cycle guards.
+- **Mapping:** Unwraps `data` / `workflow_run` / `run` / `call`. Maps `workflow_run_id` / `run_id` / `call_id` / `id` → `external_id`, `workflow_id` / `agent_id` / `agent_name` / `workflow_name` → `agent_id`, `cost_info.call_duration_seconds` / `duration_seconds` / `duration` / `duration_ms` / `ended_at - started_at` → `duration_seconds` & `duration_ms`, and `messages` / `turns` / `conversation` / `gathered_context.transcript` → `transcript`.
+- **raw_metadata:** `workflow_id`, `workflow_name`, `workflow_run_name`, `mode`, `initial_context`, `gathered_context`, `cost_info`, `usage_info`, `transcript_url` (validated `http`/`https`), `logs`, `call_type`, `phone_number`, `from_number`, `to_number`, `disconnection_reason`, `metadata`, `agent_name`.
+- **Fixture:** [`fixtures/dograh.json`](./fixtures/dograh.json)
+
 ---
 
 ## 5. Testing & Pipeline Verification
 
-Run the full automated test suite (262 tests):
+Run the full automated test suite (629 passed, 17 skipped):
 
 ```bash
 ./venv/bin/pytest -v

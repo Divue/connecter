@@ -407,6 +407,8 @@ def test_pipecat_otlp_traces_endpoint(monkeypatch: pytest.MonkeyPatch):
         ("cartesia", "normalize_cartesia_call"),
         ("pipecat", "normalize_pipecat_call"),
         ("deepgram", "normalize_deepgram_call"),
+        ("rasa", "normalize_rasa_call"),
+        ("dograh", "normalize_dograh_call"),
     ],
 )
 def test_all_14_normalizers_reject_unsafe_recording_url(slug: str, fn_name: str):

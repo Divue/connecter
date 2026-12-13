@@ -93,6 +93,10 @@ def _sign_headers(platform: str, raw_body: bytes, msg_idx: int = 1) -> dict[str,
         }
     if platform == "deepgram":
         return {"X-Deepgram-Signature": _hmac_hex(raw_body)}
+    if platform == "rasa":
+        return {"X-Rasa-Signature": _hmac_hex(raw_body)}
+    if platform == "dograh":
+        return {"X-Dograh-Signature": _hmac_hex(raw_body)}
     raise ValueError(f"Unknown platform: {platform}")
 
 
@@ -112,6 +116,8 @@ CONNECTORS = [
     ("cartesia", "/webhooks/cartesia"),
     ("pipecat", "/webhooks/pipecat"),
     ("deepgram", "/webhooks/deepgram"),
+    ("rasa", "/webhooks/rasa"),
+    ("dograh", "/webhooks/dograh"),
 ]
 
 
@@ -133,6 +139,8 @@ def configure_all_env(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("CARTESIA_WEBHOOK_SECRET", _HMAC_SECRET)
     monkeypatch.setenv("PIPECAT_WEBHOOK_SECRET", _SVIX_SECRET)
     monkeypatch.setenv("DEEPGRAM_WEBHOOK_SECRET", _HMAC_SECRET)
+    monkeypatch.setenv("RASA_WEBHOOK_SECRET", _HMAC_SECRET)
+    monkeypatch.setenv("DOGRAH_WEBHOOK_SECRET", _HMAC_SECRET)
 
 
 @pytest.mark.parametrize("platform,path", CONNECTORS)
@@ -294,6 +302,16 @@ def _build_out_of_order_pair(platform: str, ext_id: str) -> tuple[dict[str, Any]
         return (
             {"event_type": "session.ended", "request_id": ext_id, "status": "completed", "transcript": t_text, "summary": s_text, "recording_url": r_url},
             {"event_type": "session.started", "request_id": ext_id, "status": "in_progress"},
+        )
+    if platform == "rasa":
+        return (
+            {"sender_id": ext_id, "status": "completed", "transcript": t_text, "summary": s_text, "recording_url": r_url},
+            {"event": "session_started", "sender_id": ext_id},
+        )
+    if platform == "dograh":
+        return (
+            {"workflow_run_id": ext_id, "status": "completed", "transcript": t_text, "summary": s_text, "recording_url": r_url},
+            {"event": "workflow_run.started", "workflow_run_id": ext_id, "status": "running"},
         )
     raise ValueError(platform)
 

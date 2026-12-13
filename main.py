@@ -15,7 +15,9 @@ from connectors.bolna import router as bolna_router
 from connectors.botpress import router as botpress_router
 from connectors.cartesia import router as cartesia_router
 from connectors.deepgram import router as deepgram_router
+from connectors.dograh import router as dograh_router
 from connectors.pipecat import router as pipecat_router
+from connectors.rasa import router as rasa_router
 from connectors.smallest_atoms import router as smallest_atoms_router
 from connectors.ultravox import router as ultravox_router
 from connectors.voiceflow import router as voiceflow_router
@@ -48,6 +50,8 @@ app.include_router(botpress_router)
 app.include_router(cartesia_router)
 app.include_router(pipecat_router)
 app.include_router(deepgram_router)
+app.include_router(rasa_router)
+app.include_router(dograh_router)
 
 
 @app.get("/calls")

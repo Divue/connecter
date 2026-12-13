@@ -1,4 +1,4 @@
-"""End-to-end production fixture replay runner for all 13 Voice AI connectors.
+"""End-to-end production fixture replay runner for all 17 Voice AI connectors.
 
 Runs against a live `uvicorn main:app` server using a fresh temporary SQLite
 database (by default) or an explicitly provided `--base-url`.
@@ -45,6 +45,8 @@ PLATFORM_ROUTES: list[tuple[str, str]] = [
     ("cartesia", "/webhooks/cartesia"),
     ("pipecat", "/webhooks/pipecat"),
     ("deepgram", "/webhooks/deepgram"),
+    ("rasa", "/webhooks/rasa"),
+    ("dograh", "/webhooks/dograh"),
 ]
 
 
@@ -125,6 +127,10 @@ def sign_request(
         }
     if platform == "deepgram":
         return {"X-Deepgram-Signature": _hmac_hex(raw_body, env["DEEPGRAM_WEBHOOK_SECRET"])}
+    if platform == "rasa":
+        return {"X-Rasa-Signature": _hmac_hex(raw_body, env["RASA_WEBHOOK_SECRET"])}
+    if platform == "dograh":
+        return {"X-Dograh-Signature": _hmac_hex(raw_body, env["DOGRAH_WEBHOOK_SECRET"])}
     raise ValueError(f"Unsupported platform: {platform}")
 
 
@@ -290,6 +296,8 @@ def main() -> int:
         "CARTESIA_WEBHOOK_SECRET": "replay_hmac_secret",
         "PIPECAT_WEBHOOK_SECRET": svix_secret,
         "DEEPGRAM_WEBHOOK_SECRET": "replay_hmac_secret",
+        "RASA_WEBHOOK_SECRET": "replay_hmac_secret",
+        "DOGRAH_WEBHOOK_SECRET": "replay_hmac_secret",
     })
 
     if args.base_url:
