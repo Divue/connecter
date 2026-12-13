@@ -1,5 +1,6 @@
 import os
 from typing import Optional
+from urllib.parse import quote
 
 import httpx
 
@@ -32,7 +33,9 @@ async def sync_calls(
         if base_url is not None
         else os.getenv("VOICEFLOW_BASE_URL", DEFAULT_VOICEFLOW_BASE_URL)
     ).rstrip("/")
-    endpoint = f"{resolved_base_url}/v2/transcripts/{pid}"
+    if any(bad in pid for bad in ("..", "/", "\\", "?", "#")):
+        raise ValueError("Invalid project_id path segment")
+    endpoint = f"{resolved_base_url}/v2/transcripts/{quote(pid, safe='')}"
 
     init_db()
     headers = {"Authorization": key}

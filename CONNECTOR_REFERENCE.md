@@ -17,10 +17,10 @@ cp .env.example .env
 ./venv/bin/uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-Query persisted calls:
+Query persisted calls (supports optional `limit`, `offset`, `platform` query params, and optional `CALLS_API_KEY` Bearer / `X-API-Key` protection; incoming webhook bodies are capped by `MAX_WEBHOOK_BODY_BYTES`, default `5242880`):
 
 ```bash
-curl http://127.0.0.1:8000/calls
+curl "http://127.0.0.1:8000/calls?limit=50&offset=0"
 ```
 
 ### Option B — Mount Individual Connectors into an Existing FastAPI App

@@ -1,5 +1,6 @@
 import os
 from typing import Any, Optional
+from urllib.parse import quote
 
 import httpx
 
@@ -60,7 +61,9 @@ async def sync_calls(
     ).rstrip("/")
 
     if resolved_workflow_id:
-        endpoint = f"{resolved_base_url}/workflow/{resolved_workflow_id}/runs"
+        if any(bad in resolved_workflow_id for bad in ("..", "/", "\\", "?", "#")):
+            raise ValueError("Invalid workflow_id path segment")
+        endpoint = f"{resolved_base_url}/workflow/{quote(resolved_workflow_id, safe='')}/runs"
     else:
         endpoint = f"{resolved_base_url}/workflow/runs"
 

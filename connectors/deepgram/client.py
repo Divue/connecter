@@ -1,5 +1,6 @@
 import os
 from typing import Any, Optional
+from urllib.parse import quote
 
 import httpx
 
@@ -43,12 +44,15 @@ async def sync_calls(
     if not pid:
         raise ValueError("DEEPGRAM_PROJECT_ID is not configured")
 
+    if any(bad in pid for bad in ("..", "/", "\\", "?", "#")):
+        raise ValueError("Invalid project_id path segment")
+
     resolved_base_url = (
         base_url
         if base_url is not None
         else os.getenv("DEEPGRAM_BASE_URL", DEFAULT_DEEPGRAM_BASE_URL)
     ).rstrip("/")
-    list_endpoint = f"{resolved_base_url}/projects/{pid}/requests"
+    list_endpoint = f"{resolved_base_url}/projects/{quote(pid, safe='')}/requests"
 
     init_db()
     headers = {"Authorization": f"Token {key}"}
@@ -84,9 +88,12 @@ async def sync_calls(
                         continue
                     seen_request_ids.add(clean_req_id)
                     new_on_page += 1
-                    if include_details:
+                    if (
+                        include_details
+                        and not any(bad in clean_req_id for bad in ("..", "/", "\\", "?", "#"))
+                    ):
                         det_resp = await client.get(
-                            f"{list_endpoint}/{clean_req_id}",
+                            f"{list_endpoint}/{quote(clean_req_id, safe='')}",
                             headers=headers,
                         )
                         det_resp.raise_for_status()

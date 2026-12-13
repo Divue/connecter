@@ -4,12 +4,31 @@ import os
 import sqlite3
 import threading
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 from core.models import StandardCall
 
 DB_PATH = Path(os.getenv("DATABASE_PATH", str(Path(__file__).resolve().parent.parent / "calls.db")))
 _DB_WRITE_LOCK = threading.RLock()
+
+_SENSITIVE_METADATA_KEYS = frozenset({
+    "access_token",
+    "authorization",
+    "api_key",
+    "x-api-key",
+    "x_api_key",
+    "webhook_secret",
+    "x-webhook-secret",
+    "x_webhook_secret",
+    "password",
+    "client_secret",
+    "private_key",
+    "secret_key",
+    "refresh_token",
+    "id_token",
+    "bearer_token",
+    "auth_token",
+})
 
 
 def _sanitize_json_value(obj: Any) -> Any:
@@ -19,6 +38,20 @@ def _sanitize_json_value(obj: Any) -> Any:
         return {k: _sanitize_json_value(v) for k, v in obj.items()}
     if isinstance(obj, list):
         return [_sanitize_json_value(v) for v in obj]
+    return obj
+
+
+def _redact_sensitive_metadata(obj: Any) -> Any:
+    """Recursively strip sensitive credential keys from metadata dicts."""
+    if isinstance(obj, dict):
+        cleaned: dict[str, Any] = {}
+        for k, v in obj.items():
+            if isinstance(k, str) and k.strip().lower() in _SENSITIVE_METADATA_KEYS:
+                continue
+            cleaned[k] = _redact_sensitive_metadata(v)
+        return cleaned
+    if isinstance(obj, list):
+        return [_redact_sensitive_metadata(item) for item in obj]
     return obj
 
 
@@ -106,6 +139,12 @@ def init_db() -> None:
                 )
                 """
             )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_calls_updated_at ON calls (updated_at DESC)"
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_calls_platform_updated_at ON calls (platform, updated_at DESC)"
+        )
         conn.commit()
 
 
@@ -148,11 +187,15 @@ def upsert_call(call: StandardCall) -> None:
                 try:
                     loaded = json.loads(existing_row["raw_metadata"])
                     if isinstance(loaded, dict):
-                        merged_metadata.update(_sanitize_json_value(loaded))
+                        merged_metadata.update(
+                            _redact_sensitive_metadata(_sanitize_json_value(loaded))
+                        )
                 except (json.JSONDecodeError, TypeError):
                     pass
             if call.raw_metadata:
-                merged_metadata.update(_sanitize_json_value(call.raw_metadata))
+                merged_metadata.update(
+                    _redact_sensitive_metadata(_sanitize_json_value(call.raw_metadata))
+                )
 
             raw_metadata_json = (
                 json.dumps(merged_metadata, ensure_ascii=False, allow_nan=False)
@@ -212,19 +255,39 @@ def upsert_call(call: StandardCall) -> None:
             conn.commit()
 
 
-def get_all_calls() -> list[dict[str, Any]]:
-    """Fetch all saved calls ordered by most recently updated."""
+def get_all_calls(
+    limit: Optional[int] = None,
+    offset: int = 0,
+    platform: Optional[str] = None,
+) -> list[dict[str, Any]]:
+    """Fetch saved calls ordered by most recently updated, with optional filter/pagination."""
+    query = "SELECT * FROM calls"
+    params: list[Any] = []
+    if platform is not None and platform.strip():
+        query += " WHERE platform = ?"
+        params.append(platform.strip())
+    query += " ORDER BY updated_at DESC"
+    if limit is not None:
+        query += " LIMIT ? OFFSET ?"
+        params.extend([limit, offset])
+    elif offset > 0:
+        query += " LIMIT -1 OFFSET ?"
+        params.append(offset)
+
     with _get_connection() as conn:
-        rows = conn.execute(
-            "SELECT * FROM calls ORDER BY updated_at DESC"
-        ).fetchall()
+        rows = conn.execute(query, params).fetchall()
     result: list[dict[str, Any]] = []
     for row in rows:
         item = dict(row)
         raw_meta = item.get("raw_metadata")
         if isinstance(raw_meta, str):
             try:
-                item["raw_metadata"] = _sanitize_json_value(json.loads(raw_meta))
+                loaded_meta = json.loads(raw_meta)
+                item["raw_metadata"] = (
+                    _redact_sensitive_metadata(_sanitize_json_value(loaded_meta))
+                    if isinstance(loaded_meta, dict)
+                    else {}
+                )
             except json.JSONDecodeError:
                 item["raw_metadata"] = {}
         elif raw_meta is None:

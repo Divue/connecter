@@ -1,6 +1,9 @@
+import ipaddress
 import json
 import os
+import socket
 from typing import Any, Optional
+from urllib.parse import urlparse
 
 import httpx
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request, Response
@@ -12,32 +15,99 @@ from core.models import StandardCall
 
 router = APIRouter()
 
+_MAX_TRANSCRIPT_BYTES = 2 * 1024 * 1024  # 2 MB cap
+
+
+def _is_forbidden_ip(ip: ipaddress._BaseAddress) -> bool:
+    return (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_unspecified
+        or ip.is_reserved
+    )
+
+
+def _is_safe_public_url(url: str) -> bool:
+    """Validate http/https URL and block loopback/private/link-local/metadata hosts."""
+    try:
+        parsed = urlparse(url)
+    except Exception:
+        return False
+    if parsed.scheme.lower() not in ("http", "https"):
+        return False
+    hostname = parsed.hostname
+    if not hostname:
+        return False
+    clean_host = hostname.strip().rstrip(".").lower()
+    if not clean_host or clean_host in ("localhost", "metadata.google.internal"):
+        return False
+
+    try:
+        ip_obj = ipaddress.ip_address(clean_host)
+        return not _is_forbidden_ip(ip_obj)
+    except ValueError:
+        pass
+
+    try:
+        addr_infos = socket.getaddrinfo(clean_host, None)
+    except OSError:
+        return False
+
+    if not addr_infos:
+        return False
+    for info in addr_infos:
+        sockaddr = info[4]
+        if not sockaddr:
+            continue
+        ip_str = sockaddr[0]
+        try:
+            ip_obj = ipaddress.ip_address(ip_str)
+        except ValueError:
+            return False
+        if _is_forbidden_ip(ip_obj):
+            return False
+    return True
+
 
 async def _hydrate_transcript_from_url(transcript_url: str) -> Optional[str]:
-    """Fetch transcript text/JSON from transcript_url safely."""
+    """Fetch transcript text/JSON from transcript_url safely with SSRF and size guards."""
+    if not _is_safe_public_url(transcript_url):
+        return None
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.get(transcript_url)
-            resp.raise_for_status()
-            content_type = resp.headers.get("content-type", "").lower()
-            if "json" in content_type or resp.text.lstrip().startswith(("{", "[")):
-                try:
-                    data = resp.json()
-                    if isinstance(data, dict):
-                        if isinstance(data.get("transcript"), str) and data["transcript"].strip():
-                            return data["transcript"].strip()
-                        for key in ("messages", "turns", "conversation"):
-                            formatted = format_dograh_messages(data.get(key))
+        async with httpx.AsyncClient(timeout=10.0, follow_redirects=False) as client:
+            async with client.stream("GET", transcript_url) as resp:
+                resp.raise_for_status()
+                chunks: list[bytes] = []
+                total = 0
+                async for chunk in resp.aiter_bytes():
+                    total += len(chunk)
+                    if total > _MAX_TRANSCRIPT_BYTES:
+                        return None
+                    chunks.append(chunk)
+                raw_bytes = b"".join(chunks)
+                raw_text = raw_bytes.decode("utf-8", errors="replace")
+
+                content_type = resp.headers.get("content-type", "").lower()
+                if "json" in content_type or raw_text.lstrip().startswith(("{", "[")):
+                    try:
+                        data = json.loads(raw_text)
+                        if isinstance(data, dict):
+                            if isinstance(data.get("transcript"), str) and data["transcript"].strip():
+                                return data["transcript"].strip()
+                            for key in ("messages", "turns", "conversation"):
+                                formatted = format_dograh_messages(data.get(key))
+                                if formatted:
+                                    return formatted
+                        elif isinstance(data, list):
+                            formatted = format_dograh_messages(data)
                             if formatted:
                                 return formatted
-                    elif isinstance(data, list):
-                        formatted = format_dograh_messages(data)
-                        if formatted:
-                            return formatted
-                except Exception:
-                    pass
-            text = resp.text.strip()
-            return text if text else None
+                    except Exception:
+                        pass
+                text = raw_text.strip()
+                return text if text else None
     except Exception:
         return None
 

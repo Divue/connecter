@@ -1,5 +1,6 @@
 import os
 from typing import Any, Optional
+from urllib.parse import quote
 
 import httpx
 
@@ -41,7 +42,9 @@ async def sync_calls(
     ).rstrip("/")
 
     if resolved_agent:
-        endpoint = f"{resolved_base_url}/agent/{resolved_agent}/executions"
+        if any(bad in resolved_agent for bad in ("..", "/", "\\", "?", "#")):
+            raise ValueError("Invalid agent_id path segment")
+        endpoint = f"{resolved_base_url}/agent/{quote(resolved_agent, safe='')}/executions"
     else:
         endpoint = f"{resolved_base_url}/executions"
 

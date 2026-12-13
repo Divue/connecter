@@ -1,6 +1,7 @@
 import json
 import os
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 import httpx
@@ -27,14 +28,16 @@ async def process_ultravox_webhook_event(event_type: str, call: StandardCall) ->
         event_type in ("call.ended", "call.billed")
         and not call.transcript
         and api_key
+        and not any(bad in call.external_id for bad in ("..", "/", "\\", "?", "#"))
     ):
         base_url = os.getenv(
             "ULTRAVOX_BASE_URL", DEFAULT_ULTRAVOX_BASE_URL
         ).rstrip("/")
+        safe_id = quote(call.external_id.strip(), safe="")
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
                 resp = await client.get(
-                    f"{base_url}/calls/{call.external_id}/messages",
+                    f"{base_url}/calls/{safe_id}/messages",
                     headers={"X-API-Key": api_key},
                 )
                 resp.raise_for_status()

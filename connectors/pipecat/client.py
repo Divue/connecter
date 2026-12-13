@@ -1,5 +1,6 @@
 import os
 from typing import Any, Optional
+from urllib.parse import quote
 
 import httpx
 
@@ -40,12 +41,15 @@ async def sync_calls(
     if not resolved_agent:
         raise ValueError("PIPECAT_AGENT_NAME is not configured")
 
+    if any(bad in resolved_agent for bad in ("..", "/", "\\", "?", "#")):
+        raise ValueError("Invalid agent_name path segment")
+
     resolved_base_url = (
         base_url
         if base_url is not None
         else os.getenv("PIPECAT_BASE_URL", DEFAULT_PIPECAT_BASE_URL)
     ).rstrip("/")
-    list_endpoint = f"{resolved_base_url}/agents/{resolved_agent}/sessions"
+    list_endpoint = f"{resolved_base_url}/agents/{quote(resolved_agent, safe='')}/sessions"
 
     init_db()
     headers = {"Authorization": f"Bearer {key}"}
@@ -77,9 +81,14 @@ async def sync_calls(
                 sess_dict = dict(raw_sess)
                 sess_dict.setdefault("agent_name", resolved_agent)
                 session_id = sess_dict.get("sessionId") or sess_dict.get("session_id")
-                if include_details and session_id:
+                if (
+                    include_details
+                    and isinstance(session_id, str)
+                    and session_id.strip()
+                    and not any(bad in session_id for bad in ("..", "/", "\\", "?", "#"))
+                ):
                     detail_resp = await client.get(
-                        f"{list_endpoint}/{session_id}",
+                        f"{list_endpoint}/{quote(session_id.strip(), safe='')}",
                         headers=headers,
                     )
                     detail_resp.raise_for_status()

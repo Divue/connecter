@@ -1,5 +1,6 @@
 import os
 from typing import Optional
+from urllib.parse import quote
 
 import httpx
 
@@ -54,9 +55,15 @@ async def sync_calls(
             for raw_call in raw_calls:
                 call_dict = dict(raw_call)
                 call_id = call_dict.get("callId") or call_dict.get("call_id")
-                if include_messages and call_id:
+                if (
+                    include_messages
+                    and isinstance(call_id, str)
+                    and call_id.strip()
+                    and not any(bad in call_id for bad in ("..", "/", "\\", "?", "#"))
+                ):
+                    safe_call_id = quote(call_id.strip(), safe="")
                     msg_resp = await client.get(
-                        f"{resolved_base_url}/calls/{call_id}/messages",
+                        f"{resolved_base_url}/calls/{safe_call_id}/messages",
                         headers=headers,
                     )
                     msg_resp.raise_for_status()
@@ -78,7 +85,7 @@ async def sync_calls(
                 if next_val.startswith("http"):
                     next_url = next_val
                 else:
-                    next_url = f"{resolved_base_url}/calls?cursor={next_val}"
+                    next_url = f"{resolved_base_url}/calls?cursor={quote(next_val.strip(), safe='')}"
             else:
                 next_url = None
 

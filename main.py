@@ -1,8 +1,11 @@
+import hmac
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Optional
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Query, Request
 
 from connectors.agentphone import router as agentphone_router
 from connectors.bland import router as bland_router
@@ -33,7 +36,75 @@ async def lifespan(_app: FastAPI):
     yield
 
 
+_DEFAULT_MAX_BODY_BYTES = 5 * 1024 * 1024
+
+
+class _BodyTooLargeError(Exception):
+    pass
+
+
+class MaxBodySizeMiddleware:
+    """ASGI middleware enforcing a hard limit on incoming request body bytes."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        raw_max = os.getenv("MAX_WEBHOOK_BODY_BYTES", "").strip()
+        try:
+            max_bytes = int(raw_max) if raw_max else _DEFAULT_MAX_BODY_BYTES
+            if max_bytes <= 0:
+                max_bytes = _DEFAULT_MAX_BODY_BYTES
+        except ValueError:
+            max_bytes = _DEFAULT_MAX_BODY_BYTES
+
+        for name, value in scope.get("headers", ()):
+            if name == b"content-length":
+                try:
+                    if int(value.decode("ascii")) > max_bytes:
+                        await self._send_413(send)
+                        return
+                except ValueError:
+                    pass
+
+        received_bytes = 0
+
+        async def limited_receive():
+            nonlocal received_bytes
+            message = await receive()
+            if message["type"] == "http.request":
+                received_bytes += len(message.get("body", b""))
+                if received_bytes > max_bytes:
+                    raise _BodyTooLargeError()
+            return message
+
+        try:
+            await self.app(scope, limited_receive, send)
+        except _BodyTooLargeError:
+            await self._send_413(send)
+
+    @staticmethod
+    async def _send_413(send) -> None:
+        body = b'{"detail":"Payload Too Large"}'
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 413,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode("ascii")),
+                ],
+            }
+        )
+        await send({"type": "http.response.body", "body": body})
+
+
 app = FastAPI(title="Voice AI Connectors", lifespan=lifespan)
+app.add_middleware(MaxBodySizeMiddleware)
 
 app.include_router(retell_router)
 app.include_router(bland_router)
@@ -55,5 +126,22 @@ app.include_router(dograh_router)
 
 
 @app.get("/calls")
-async def list_calls():
-    return get_all_calls()
+async def list_calls(
+    request: Request,
+    limit: Optional[int] = Query(default=None, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
+    platform: Optional[str] = Query(default=None),
+):
+    expected_key = os.getenv("CALLS_API_KEY", "").strip()
+    if expected_key:
+        provided: Optional[str] = None
+        auth = request.headers.get("authorization")
+        if auth and auth.strip().lower().startswith("bearer "):
+            provided = auth.strip()[7:].strip()
+        elif request.headers.get("x-api-key") is not None:
+            provided = request.headers.get("x-api-key", "").strip()
+        if not provided or not hmac.compare_digest(
+            expected_key.encode("utf-8"), provided.encode("utf-8")
+        ):
+            raise HTTPException(status_code=401, detail="Unauthorized")
+    return get_all_calls(limit=limit, offset=offset, platform=platform)

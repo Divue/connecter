@@ -1,5 +1,6 @@
 import os
 from typing import Any, Optional
+from urllib.parse import quote
 
 import httpx
 
@@ -53,11 +54,15 @@ async def sync_calls(
         if resolved_cids:
             for cid in resolved_cids:
                 clean_cid = cid.strip()
-                if not clean_cid or clean_cid in seen_ids:
+                if (
+                    not clean_cid
+                    or clean_cid in seen_ids
+                    or any(bad in clean_cid for bad in ("..", "/", "\\", "?", "#"))
+                ):
                     continue
                 seen_ids.add(clean_cid)
                 resp = await client.get(
-                    f"{resolved_base_url}/conversations/{clean_cid}/tracker",
+                    f"{resolved_base_url}/conversations/{quote(clean_cid, safe='')}/tracker",
                     headers=headers,
                     params={"include_events": include_events, "token": token},
                 )
@@ -69,9 +74,11 @@ async def sync_calls(
                         upsert_call(normalized)
                         all_calls.append(normalized)
         else:
+            if any(bad in resolved_user_id for bad in ("..", "/", "\\", "?", "#")):
+                raise ValueError("Invalid user_id path segment")
             for page in range(1, max_pages + 1):
                 resp = await client.get(
-                    f"{resolved_base_url}/users/{resolved_user_id}/trackers",
+                    f"{resolved_base_url}/users/{quote(resolved_user_id, safe='')}/trackers",
                     headers=headers,
                     params={"include_events": include_events, "page": page, "token": token},
                 )

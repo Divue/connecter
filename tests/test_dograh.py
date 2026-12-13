@@ -220,16 +220,18 @@ def test_dograh_transcript_url_hydration_and_error_resilience(monkeypatch: pytes
         "transcript_url": "https://cdn.dograh.com/tx/dg_hyd_1.json",
     }
     raw_ok = json.dumps(payload_ok).encode("utf-8")
-    with patch("connectors.dograh.router.httpx.AsyncClient", side_effect=_mock_client_ok):
-        with TestClient(app) as client:
-            assert (
-                client.post(
-                    "/webhooks/dograh",
-                    content=raw_ok,
-                    headers={"X-Dograh-Signature": _sign_hmac(raw_ok)},
-                ).status_code
-                == 204
-            )
+    fake_dns = [(2, 1, 6, "", ("93.184.216.34", 0))]
+    with patch("connectors.dograh.router.socket.getaddrinfo", return_value=fake_dns):
+        with patch("connectors.dograh.router.httpx.AsyncClient", side_effect=_mock_client_ok):
+            with TestClient(app) as client:
+                assert (
+                    client.post(
+                        "/webhooks/dograh",
+                        content=raw_ok,
+                        headers={"X-Dograh-Signature": _sign_hmac(raw_ok)},
+                    ).status_code
+                    == 204
+                )
 
     rows = [c for c in get_all_calls() if c["platform"] == "dograh" and c["external_id"] == "dg_hyd_1"]
     assert len(rows) == 1
@@ -251,16 +253,17 @@ def test_dograh_transcript_url_hydration_and_error_resilience(monkeypatch: pytes
         "transcript_url": "https://cdn.dograh.com/tx/dg_hyd_2.json",
     }
     raw_err = json.dumps(payload_err).encode("utf-8")
-    with patch("connectors.dograh.router.httpx.AsyncClient", side_effect=_mock_client_err):
-        with TestClient(app) as client:
-            assert (
-                client.post(
-                    "/webhooks/dograh",
-                    content=raw_err,
-                    headers={"X-Dograh-Signature": _sign_hmac(raw_err)},
-                ).status_code
-                == 204
-            )
+    with patch("connectors.dograh.router.socket.getaddrinfo", return_value=fake_dns):
+        with patch("connectors.dograh.router.httpx.AsyncClient", side_effect=_mock_client_err):
+            with TestClient(app) as client:
+                assert (
+                    client.post(
+                        "/webhooks/dograh",
+                        content=raw_err,
+                        headers={"X-Dograh-Signature": _sign_hmac(raw_err)},
+                    ).status_code
+                    == 204
+                )
 
     rows_err = [c for c in get_all_calls() if c["platform"] == "dograh" and c["external_id"] == "dg_hyd_2"]
     assert len(rows_err) == 1
