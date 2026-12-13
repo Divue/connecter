@@ -1,0 +1,72 @@
+{
+  "events": [
+    {
+      "event_type": "session.started",
+      "agent_name": "Deepgram Concierge",
+      "started_at": "2026-12-13T17:00:00Z",
+      "events": [
+        {
+          "type": "Welcome",
+          "request_id": "dg_req_prod_7741"
+        }
+      ],
+      "settings": {
+        "agent": {
+          "think": {
+            "provider": {
+              "model": "gpt-4o-mini"
+            }
+          }
+        }
+      }
+    },
+    {
+      "event_type": "session.ended",
+      "request_id": "dg_req_prod_7741",
+      "agent_name": "Deepgram Concierge",
+      "started_at": "2026-12-13T17:00:00Z",
+      "ended_at": "2026-12-13T17:01:14Z",
+      "duration_seconds": 74.0,
+      "recording_url": "https://cdn.deepgram.com/recordings/dg_req_prod_7741.wav",
+      "summary": "Caller verified appointment #DG-8812 and received confirmation SMS.",
+      "events": [
+        {
+          "type": "ConversationText",
+          "role": "assistant",
+          "content": "Hi, thanks for calling Deepgram Concierge. How can I help?"
+        },
+        {
+          "type": "ConversationText",
+          "role": "user",
+          "content": "Can you confirm my appointment #DG-8812 for tomorrow?"
+        },
+        {
+          "type": "FunctionCallRequest",
+          "name": "lookup_appointment",
+          "arguments": {"id": "DG-8812"}
+        },
+        {
+          "type": "FunctionCallResponse",
+          "name": "lookup_appointment",
+          "output": {"status": "confirmed", "time": "10:30 AM"}
+        },
+        {
+          "type": "AgentStartedSpeaking",
+          "total_latency": 0.41
+        },
+        {
+          "type": "LatencyReport",
+          "stt_latency": 0.12,
+          "ttt_token_latency": 0.18,
+          "tts_latency": 0.11,
+          "total_latency": 0.41
+        },
+        {
+          "type": "ConversationText",
+          "role": "assistant",
+          "content": "Your appointment DG-8812 is confirmed for tomorrow at 10:30 AM."
+        }
+      ]
+    }
+  ]
+}

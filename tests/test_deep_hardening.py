@@ -46,6 +46,7 @@ def _hardening_env(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("BOTPRESS_WEBHOOK_SECRET", _HMAC_SECRET)
     monkeypatch.setenv("CARTESIA_WEBHOOK_SECRET", _HMAC_SECRET)
     monkeypatch.setenv("PIPECAT_WEBHOOK_SECRET", _SVIX_SECRET)
+    monkeypatch.setenv("DEEPGRAM_WEBHOOK_SECRET", _HMAC_SECRET)
 
 
 # 1. Non-dict JSON roots -> 400 Bad Request across all 13 connectors
@@ -83,6 +84,9 @@ def test_whitespace_secret_fails_closed_401(
         "BOTPRESS_WEBHOOK_SECRET",
         "CARTESIA_WEBHOOK_SECRET",
         "PIPECAT_WEBHOOK_SECRET",
+        "DEEPGRAM_WEBHOOK_SECRET",
+        "DEEPGRAM_CALLBACK_USERNAME",
+        "DEEPGRAM_CALLBACK_PASSWORD",
     ):
         monkeypatch.setenv(env_key, "   ")
 
@@ -114,6 +118,7 @@ def test_whitespace_secret_fails_closed_401(
         ("agentphone", "/webhooks/agentphone", "X-AgentPhone-Signature"),
         ("botpress", "/webhooks/botpress", "X-Botpress-Signature"),
         ("cartesia", "/webhooks/cartesia", "X-Cartesia-Signature"),
+        ("deepgram", "/webhooks/deepgram", "X-Deepgram-Signature"),
     ],
 )
 def test_uppercase_hex_hmac_accepted(platform: str, path: str, header_name: str):
@@ -208,6 +213,7 @@ def test_concurrent_burst_20_webhooks():
         ("botpress", "BOTPRESS_API_KEY"),
         ("cartesia", "CARTESIA_API_KEY"),
         ("pipecat", "PIPECAT_API_KEY"),
+        ("deepgram", "DEEPGRAM_API_KEY"),
     ],
 )
 async def test_client_missing_api_key_raises_value_error(
@@ -368,6 +374,7 @@ def test_nan_inf_timestamp_rejected_401(
         ("botpress", "normalize_botpress_call"),
         ("cartesia", "normalize_cartesia_call"),
         ("pipecat", "normalize_pipecat_call"),
+        ("deepgram", "normalize_deepgram_call"),
     ],
 )
 def test_normalizer_nan_inf_duration_safe(slug: str, fn_name: str, bad_dur: str):
@@ -403,6 +410,7 @@ def test_normalizer_nan_inf_duration_safe(slug: str, fn_name: str, bad_dur: str)
         ("botpress", "BOTPRESS_API_KEY", {}),
         ("cartesia", "CARTESIA_API_KEY", {}),
         ("pipecat", "PIPECAT_API_KEY", {"PIPECAT_AGENT_NAME": "ag1"}),
+        ("deepgram", "DEEPGRAM_API_KEY", {"DEEPGRAM_PROJECT_ID": "proj1"}),
     ],
 )
 async def test_client_skips_empty_external_id_records(

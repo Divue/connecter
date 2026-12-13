@@ -44,6 +44,7 @@ PLATFORM_ROUTES: list[tuple[str, str]] = [
     ("botpress", "/webhooks/botpress"),
     ("cartesia", "/webhooks/cartesia"),
     ("pipecat", "/webhooks/pipecat"),
+    ("deepgram", "/webhooks/deepgram"),
 ]
 
 
@@ -122,6 +123,8 @@ def sign_request(
             "svix-timestamp": ts,
             "svix-signature": f"v1,{sig_b64}",
         }
+    if platform == "deepgram":
+        return {"X-Deepgram-Signature": _hmac_hex(raw_body, env["DEEPGRAM_WEBHOOK_SECRET"])}
     raise ValueError(f"Unsupported platform: {platform}")
 
 
@@ -286,6 +289,7 @@ def main() -> int:
         "BOTPRESS_WEBHOOK_SECRET": "replay_hmac_secret",
         "CARTESIA_WEBHOOK_SECRET": "replay_hmac_secret",
         "PIPECAT_WEBHOOK_SECRET": svix_secret,
+        "DEEPGRAM_WEBHOOK_SECRET": "replay_hmac_secret",
     })
 
     if args.base_url:

@@ -1,6 +1,6 @@
 # Voice AI Connectors — Integration Reference
 
-Comprehensive developer reference for all **14 Voice AI connectors** in this repository (`retell`, `bland`, `synthflow`, `sarvam`, `telnyx`, `trellus`, `ultravox`, `voiceflow`, `smallest_atoms`, `bolna`, `agentphone`, `botpress`, `cartesia`, `pipecat`).
+Comprehensive developer reference for all **15 Voice AI connectors** in this repository (`retell`, `bland`, `synthflow`, `sarvam`, `telnyx`, `trellus`, `ultravox`, `voiceflow`, `smallest_atoms`, `bolna`, `agentphone`, `botpress`, `cartesia`, `pipecat`, `deepgram`).
 
 ---
 
@@ -60,7 +60,7 @@ asyncio.run(backfill())
 
 ---
 
-## 2. Master Cheat Sheet Table (All 14 Connectors)
+## 2. Master Cheat Sheet Table (All 15 Connectors)
 
 | Platform | Webhook Route | Env Variables | Accepted Auth / Signature Headers | REST Pull Endpoint |
 | :--- | :--- | :--- | :--- | :--- |
@@ -78,6 +78,7 @@ asyncio.run(backfill())
 | `botpress` | `POST /webhooks/botpress` | `BOTPRESS_API_KEY`, `BOTPRESS_BOT_ID`, `BOTPRESS_WEBHOOK_SECRET`, `BOTPRESS_BASE_URL` | `X-Botpress-Signature`, `X-Webhook-Signature` (HMAC) / `X-Webhook-Secret` / `Authorization: Bearer` | `GET {BOTPRESS_BASE_URL}/v1/chat/conversations` (+ `/v1/chat/messages`) |
 | `cartesia` | `POST /webhooks/cartesia` | `CARTESIA_API_KEY`, `CARTESIA_WEBHOOK_SECRET`, `CARTESIA_BASE_URL` | `x-webhook-secret` / `webhook-id`+`webhook-timestamp`+`webhook-signature` (Standard Webhooks) / `X-Cartesia-Signature`, `X-Webhook-Signature` / `X-API-Key` / `Authorization: Bearer` | `GET {CARTESIA_BASE_URL}/agents/calls` |
 | `pipecat` | `POST /webhooks/pipecat`, `POST /webhooks/pipecat/traces` | `PIPECAT_API_KEY`, `PIPECAT_WEBHOOK_SECRET`, `PIPECAT_AGENT_NAME`, `PIPECAT_BASE_URL` | `svix-id`+`svix-timestamp`+`svix-signature` / `webhook-id`+`webhook-timestamp`+`webhook-signature` (Svix `whsec_`) / `X-Pipecat-Signature`, `X-Webhook-Signature`, `X-Webhook-Secret`, `Authorization: Bearer` | `GET {PIPECAT_BASE_URL}/agents/{PIPECAT_AGENT_NAME}/sessions` |
+| `deepgram` | `POST /webhooks/deepgram`, `PUT /webhooks/deepgram` (optional `?agent_name=`) | `DEEPGRAM_API_KEY`, `DEEPGRAM_PROJECT_ID`, `DEEPGRAM_API_KEY_ID`, `DEEPGRAM_CALLBACK_USERNAME`, `DEEPGRAM_CALLBACK_PASSWORD`, `DEEPGRAM_WEBHOOK_SECRET`, `DEEPGRAM_BASE_URL` | `Authorization: Basic` (+ optional `dg-token`) / `X-Deepgram-Signature`, `X-Webhook-Signature`, `X-Webhook-Secret`, `Authorization: Bearer` | `GET {DEEPGRAM_BASE_URL}/projects/{DEEPGRAM_PROJECT_ID}/requests` |
 
 ---
 
@@ -235,6 +236,15 @@ Defined in `core/models.py`:
 - **Mapping:** Unwraps `data` / `session` / `call`; `external_id` ← `sessionId` / `session_id` / `call_id` / `callId` / `conversation_id` (non-session org/build events return `204` without DB writes); `agent_id` ← `serviceId` / `service_id` / `agent_name` / `agentName` / `agent_id` / `bot_id`; `duration_seconds` ← `duration_seconds` / `duration` / `duration_ms` / `endedAt - createdAt`; `status` ← `completionStatus` (`HTTP_COMPLETED` → `"completed"`, `HTTP_ERROR` → `"failed"`) / `status` / `event_type`.
 - **raw_metadata:** `event_type`, `org`, `organizationId`, `deploymentId`, `serviceId`, `completionStatus`, `botStartSeconds`, `coldStart`, `resourceMetrics`, `meetingIds`, `transport`, `room_name`, `from_number`, `to_number`, `sip_headers`, `metrics`, `latency`, `metadata`, `webhook_test`.
 - **Fixture:** [`fixtures/pipecat.json`](./fixtures/pipecat.json)
+
+### 15. Deepgram (`deepgram`)
+- **Webhooks:** `POST /webhooks/deepgram` and `PUT /webhooks/deepgram` (optional `?agent_name=` query param)
+- **Env Vars:** `DEEPGRAM_API_KEY` (REST `Authorization: Token`), `DEEPGRAM_PROJECT_ID` (required for REST), `DEEPGRAM_API_KEY_ID` (optional `dg-token` check), `DEEPGRAM_CALLBACK_USERNAME` + `DEEPGRAM_CALLBACK_PASSWORD` (Basic Auth), `DEEPGRAM_WEBHOOK_SECRET` (HMAC/Bearer fallback), `DEEPGRAM_BASE_URL` (optional, default `https://api.deepgram.com/v1`)
+- **Auth:** Primary Deepgram native callback `Authorization: Basic` (+ supplementary `dg-token` verification when present & `DEEPGRAM_API_KEY_ID` is set); secondary `X-Deepgram-Signature` / `X-Webhook-Signature` (HMAC-SHA256 hex), `X-Webhook-Secret`, or `Authorization: Bearer <secret>`.
+- **REST Pull:** `from connectors.deepgram import sync_calls` → `await sync_calls(api_key=None, project_id=None, base_url=None, start=None, end=None, status=None, include_details=False, limit=100, max_pages=10)`. Page-based pagination with `seen_request_ids` cycle guard and optional `/projects/{project_id}/requests/{request_id}` hydration.
+- **Mapping:** Supports Voice Agent event streams (`Welcome`, `ConversationText`/`History`, `FunctionCallRequest`/`Response`/`Cancelled`, `AgentThinking`, `LatencyReport`/`AgentStartedSpeaking`, `Error`/`Warning`), Async Callbacks (`metadata.request_id`, `results.utterances` / `channels`, `results.summary.short`), and Management API request logs (`code`, `usd`, `response.details`).
+- **raw_metadata:** `tool_calls`, `agent_thinking`, `latency_reports`, `errors`, `agent_name`, `extra`, `models`, `model_info`, `channels`, `sha256`, `tags`, `sentiments`, `topics`, `intents`, `path`, `method`, `code`, `accessor`, `api_key_id`, `deployment`, `callback`, `usd`, `response_details`, `metadata`.
+- **Fixture:** [`fixtures/deepgram.json`](./fixtures/deepgram.json)
 
 ---
 
